@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 const db = new PGlite();
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const migrar = (archivo: string) =>
-  db.exec(readFileSync(new URL(`../../supabase/migrations/${archivo}`, import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL(`../supabase/migrations/${archivo}`, import.meta.url), "utf8"));
 
 beforeAll(async () => {
   await db.exec(`

@@ -22,8 +22,8 @@ beforeAll(async () => {
     );
     insert into profiles values ('00000000-0000-4000-8000-000000000001');
   `);
-  await db.exec(readFileSync(new URL("../../supabase/migrations/0005_consistencia.sql", import.meta.url), "utf8"));
-  await db.exec(readFileSync(new URL("../../supabase/migrations/0006_rendimiento_defindex.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/0005_consistencia.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/0006_rendimiento_defindex.sql", import.meta.url), "utf8"));
 }, 30_000);
 afterAll(async () => { await db.close(); });
 

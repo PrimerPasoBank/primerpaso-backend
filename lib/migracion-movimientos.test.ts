@@ -15,7 +15,7 @@ beforeAll(async () => {
     create table profiles(id uuid primary key); create table wallets(id int);
     insert into profiles values ('${ana}'), ('${carlos}');
   `);
-  await db.exec(readFileSync(new URL("../../supabase/migrations/0010_movimientos.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/0010_movimientos.sql", import.meta.url), "utf8"));
   await insertar(ana, "out");
 }, 30_000);
 afterAll(async () => { await db.close(); });

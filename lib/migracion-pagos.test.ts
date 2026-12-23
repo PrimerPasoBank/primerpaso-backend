@@ -27,7 +27,7 @@ beforeAll(async () => {
     create table profiles(id uuid primary key);
     insert into profiles values ('${ana}'), ('${carlos}'), ('${rosa}');
   `);
-  await db.exec(readFileSync(new URL("../../supabase/migrations/0009_pagos.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/0009_pagos.sql", import.meta.url), "utf8"));
   await insertar();
   await insertar({ clave: id(8), hash: "h2", estado: "confirmed" });
 }, 30_000);
