@@ -1,0 +1,62 @@
+# PrimerPaso · Backend
+
+API de PrimerPaso: cuenta en dólares digitales (USDC) sobre Stellar, envíos
+por @usuario y crédito universitario con garantía.
+
+Next.js 16 (solo rutas de API) · Supabase (Postgres con RLS) · Stellar RPC y
+contratos Soroban.
+
+## Estructura
+
+| Carpeta | Contenido |
+| --- | --- |
+| `app/api/` | Rutas de la API, por dominio: `auth`, `cuenta`, `pagos`, `movimientos`, `loans`, `applications`, `admin`, `cron`… |
+| `app/auth/callback` | Vuelta del login con Google y de los enlaces de correo |
+| `lib/seguridad` | Sesión (cookie o Bearer), staff con MFA, límite de intentos, CORS, validaciones |
+| `lib/cadena` | Stellar RPC, contratos Soroban, indexador |
+| `lib/pagos`, `lib/cuenta`, `lib/creditos`, `lib/negocio` | Reglas de cada dominio |
+| `supabase/migrations/` | Migraciones de la base, en orden |
+| `scripts/` | Semilla de testnet, tipos de la base, indexador y pruebas en testnet |
+
+## Clientes
+
+- **Web** (primerpaso-frontend): sesión en la cookie de Supabase. Con la web en
+  otro dominio, agregar su origen a `CORS_ORIGINS` y, si comparten dominio
+  raíz, fijar `COOKIE_DOMAIN`.
+- **App móvil** (primerpaso-mobile): ingresa en `POST /api/auth/login` con la
+  cabecera `X-Cliente: app`. La respuesta trae `access_token` y `refresh_token`;
+  en cada pedido manda `Authorization: Bearer <access_token>` y renueva el token
+  con Supabase.
+
+## Uso local
+
+```sh
+cp .env.example .env.local   # completar los valores
+npm ci
+npm run dev                  # http://localhost:3000/api/salud
+```
+
+## Comprobaciones
+
+```sh
+npm run lint
+npm run typecheck
+npm test          # unitarias y migraciones con PGlite
+npm run build
+```
+
+Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
+`npm run indexar`, `npm run renovar`.
+
+## Documentación
+
+- [Seguridad](docs/seguridad.md)
+- [Operación y pruebas](docs/operacion-y-pruebas.md)
+- [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
+
+## Relación con los demás repos
+
+- [primerpaso-contracts](https://github.com/PrimerPasoBank/primerpaso-contracts):
+  contratos Soroban que usa esta API.
+- [PrimerPaso](https://github.com/PrimerPasoBank/PrimerPaso): el repo original
+  donde empezó el proyecto, con el historial completo.
