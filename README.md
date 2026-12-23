@@ -53,6 +53,13 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 - [Seguridad](docs/seguridad.md)
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
 - [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
+- [Diseño de la E3b: cuenta con passkey](docs/diseno/e3b-cuenta-passkey.md) (borrador)
+
+## Ramas
+
+- `dev`: aquí se trabaja.
+- `main`: lo que está listo. Solo recibe cambios por pull request desde `dev`,
+  con las comprobaciones en verde.
 
 ## Relación con los demás repos
 
