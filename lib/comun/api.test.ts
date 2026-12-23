@@ -4,8 +4,12 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: () => ({}) }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServidor: async () => ({}) }));
+vi.mock("@/lib/cadena/stellar", () => ({}));
 
 const { ErrorApi, manejar } = await import("@/lib/comun/api");
+// Se carga aquí y no dentro de la prueba: el SDK de Stellar tarda en importarse
+// en frío y haría pasar la prueba del límite de 5 segundos.
+const { ErrorContrato } = await import("@/lib/cadena/soroban");
 
 const responder = (e: unknown) => manejar(async () => { throw e; })();
 
@@ -33,8 +37,6 @@ describe("manejar", () => {
   });
 
   it("los errores de contrato llegan traducidos y como error del pedido", async () => {
-    vi.doMock("@/lib/cadena/stellar", () => ({}));
-    const { ErrorContrato } = await import("@/lib/cadena/soroban");
     const r = await responder(new ErrorContrato("HostError: Error(Contract, #8)"));
     expect(r.status).toBe(400);
     expect(await r.json()).toEqual({ error: "El monto supera el 80% de la garantía." });
