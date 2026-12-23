@@ -2,10 +2,10 @@
 
 ## Comprobaciones
 
-Desde `app`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` y
-`npm run build`. Para navegador: `npx playwright install chromium` y
-`npm run test:e2e`. Desde `contracts`: `cargo test`, `cargo fmt --all -- --check`
-y `stellar contract build`. Instalar rustfmt con `rustup component add rustfmt`.
+En este repo: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` y
+`npm run build`. Las pruebas de navegador viven en el frontend y las de los
+contratos en [primerpaso-contracts](https://github.com/PrimerPasoBank/primerpaso-contracts) (`cargo test`,
+`cargo fmt --all -- --check` y `stellar contract build`).
 
 `.github/workflows/checks.yml` ejecuta las comprobaciones en push y pull request.
 Las pruebas del navegador usan configuración ficticia y respuestas controladas
@@ -19,19 +19,19 @@ de transacciones preparadas. No valida la configuración de una cuenta Supabase 
 
 ## Aplicar esta actualización
 
-1. Respaldar la base y aplicar las migraciones `0001` a `0005` en orden, solo las
-   pendientes. `0005` se detiene si encuentra solicitudes simultáneas: resolver
+1. Respaldar la base y aplicar las migraciones de `supabase/migrations/` en
+   orden (hoy de `0001` a `0010`), solo las pendientes. `0005` se detiene si encuentra solicitudes simultáneas: resolver
    cada caso con el operador, sin borrar solicitudes automáticamente.
 2. Compilar contratos y actualizar **history** para habilitar `bump(borrower)`;
    conservar dirección y datos. Revisar red, administrador y hash. No es necesario
    actualizar el código desplegado de loan para estos cambios.
-3. Completar `app/.env.local` desde `.env.example`. `DATABASE_URL` debe ser
+3. Completar `.env.local` desde `.env.example`. `DATABASE_URL` debe ser
    PostgreSQL de Supabase, no un archivo SQLite antiguo.
 4. Desplegar la app y verificar el cron. Reabrir los paneles antes de firmar:
    los XDR preparados por versiones anteriores no están registrados y se rechazan.
 5. Ejecutar la matriz funcional y guardar los resultados y hashes.
 
-Actualizar history en testnet desde `contracts`:
+Actualizar history en testnet desde la raíz de [primerpaso-contracts](https://github.com/PrimerPasoBank/primerpaso-contracts):
 
 ```sh
 stellar contract upload --wasm target/wasm32v1-none/release/history.wasm --source primerpaso-admin --network testnet
@@ -107,8 +107,7 @@ No reemplazar un historial archivado por un registro vacío.
 
 Programar al menos una ejecución diaria de `/api/cron/indexer` con
 `Authorization: Bearer <CRON_SECRET>`. No poner el secreto en URLs ni logs.
-`app/vercel.json` deja una ejecución diaria a las 08:00 UTC (04:00 en Bolivia)
-para despliegues cuyo directorio raíz sea `app`. Configurar `CRON_SECRET` en
+`vercel.json` deja una ejecución diaria a las 08:00 UTC (04:00 en Bolivia). Configurar `CRON_SECRET` en
 el hosting y verificar la primera ejecución tras desplegar. En otro hosting,
 crear la tarea equivalente. La configuración local no activa un cron remoto.
 Configurar el monitor del hosting para avisar al responsable ante:
@@ -124,6 +123,6 @@ hosting; no se crean automáticamente por agregar el workflow de CI.
 
 ## Antes de mainnet
 
-Completar `seguridad.md`, validar backups y restauración, definir responsables de
+Completar [seguridad.md](seguridad.md), validar backups y restauración, definir responsables de
 llaves y alertas, y obtener una revisión independiente de contratos. Las pruebas
 automáticas no sustituyen esa revisión.
