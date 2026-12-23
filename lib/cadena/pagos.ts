@@ -1,0 +1,84 @@
+// Pagos de USDC en Stellar: una transacción con una sola operación de pago, que
+// firma quien envía. El servidor nunca tiene la llave ni el dinero.
+import "server-only";
+import { BASE_FEE, Keypair, Operation, TransactionBuilder, xdr as X, type Transaction } from "@stellar/stellar-sdk";
+import { NETWORK_PASSPHRASE, conReintentos, rpcServer, usdcAsset } from "@/lib/cadena/stellar";
+import { stroopsADecimal } from "@/lib/pagos/montos";
+import { ErrorApi } from "@/lib/comun/errores";
+
+/** Tiempo para revisar y firmar. Después la red ya no acepta la transacción. */
+const SEGUNDOS_PARA_FIRMAR = 180;
+
+type Pago = { origen: string; destino: string; stroops: bigint };
+
+export const hashDe = (tx: Transaction) => Buffer.from(tx.hash()).toString("hex");
+
+/**
+ * Saldo en stroops, o null si la cuenta aún no puede recibir USDC. A diferencia
+ * de balanceUsdc, lanza si la red no responde: "no sé" no es "no tiene".
+ */
+export async function saldoUsdcConfirmado(address: string): Promise<bigint | null> {
+  return (await saldoEnLedger(address)).saldo;
+}
+
+/** Saldo y el ledger en que se leyó (para saber si los eventos ya llegaron ahí). */
+export async function saldoEnLedger(address: string): Promise<{ saldo: bigint | null; ledger: number }> {
+  const usdc = await usdcAsset();
+  const key = X.LedgerKey.trustline(
+    new X.LedgerKeyTrustLine({
+      accountId: Keypair.fromPublicKey(address).xdrAccountId(),
+      asset: usdc.toTrustLineXdrObject(),
+    }),
+  );
+  const { entries, latestLedger } = await conReintentos(() => rpcServer().getLedgerEntries(key));
+  const val = entries[0]?.val;
+  return { saldo: val?.type === "trustline" ? BigInt(val.value.balance) : null, ledger: latestLedger };
+}
+
+export async function construirPagoUsdc({ origen, destino, stroops }: Pago) {
+  const cuenta = await conReintentos(() => rpcServer().getAccount(origen));
+  const tx = new TransactionBuilder(cuenta, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(Operation.payment({ destination: destino, asset: await usdcAsset(), amount: stroopsADecimal(stroops) }))
+    .setTimeout(SEGUNDOS_PARA_FIRMAR)
+    .build();
+  return { xdr: tx.toXDR(), hash: hashDe(tx), vence: new Date(Number(tx.timeBounds!.maxTime) * 1000) };
+}
+
+/** Comprueba que el XDR sea exactamente este pago, sin nada más. */
+export async function validarPago(xdr: string, { origen, destino, stroops }: Pago): Promise<Transaction> {
+  const invalida = () => new ErrorApi("La transacción no corresponde a este envío", 403);
+  let tx;
+  try {
+    tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
+  } catch {
+    throw invalida();
+  }
+  if ("innerTransaction" in tx) throw invalida();
+  const op = tx.operations[0];
+  if (
+    tx.source !== origen ||
+    tx.operations.length !== 1 ||
+    op.type !== "payment" ||
+    (op.source && op.source !== origen) ||
+    op.destination !== destino ||
+    op.amount !== stroopsADecimal(stroops) ||
+    !op.asset.equals(await usdcAsset())
+  ) {
+    throw invalida();
+  }
+  return tx;
+}
+
+export type EstadoEnRed = "confirmado" | "fallido" | "pendiente" | "vencido" | "desconocido";
+
+/**
+ * Qué pasó con una transacción. "vencido" significa que es seguro que no entró:
+ * el reloj de la red ya pasó su vencimiento y el RPC conserva todo ese periodo.
+ */
+export async function estadoEnRed(hash: string, { creado, vence }: { creado: Date; vence: Date }): Promise<EstadoEnRed> {
+  const r = await conReintentos(() => rpcServer().getTransaction(hash));
+  if (r.status === "SUCCESS") return "confirmado";
+  if (r.status === "FAILED") return "fallido";
+  if (Number(r.oldestLedgerCloseTime) * 1000 > creado.getTime()) return "desconocido";
+  return Number(r.latestLedgerCloseTime) * 1000 > vence.getTime() ? "vencido" : "pendiente";
+}
