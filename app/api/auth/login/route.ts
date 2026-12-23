@@ -6,6 +6,7 @@ import { verificarCaptcha } from "@/lib/seguridad/turnstile";
 import { ipDe } from "@/lib/seguridad/peticion";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { auditarIngresoStaff } from "@/lib/comun/api";
+import { respuestaDeIngreso } from "@/lib/seguridad/cliente-http";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -28,5 +29,5 @@ export async function POST(req: Request) {
     return errorJson("Email o contraseña incorrectos", 401);
   }
   await auditarIngresoStaff(data.user.id, "password", ipDe(req));
-  return Response.json({ ok: true });
+  return respuestaDeIngreso(req, data.session);
 }

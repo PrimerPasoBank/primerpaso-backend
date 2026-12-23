@@ -1,5 +1,6 @@
 // Verifica el código de 6 dígitos enviado por email y abre la sesión.
 // También sirve para reenviar el código ({ email, resend: true }).
+import { respuestaDeIngreso } from "@/lib/seguridad/cliente-http";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { errorJson } from "@/lib/seguridad/auth";
@@ -46,5 +47,5 @@ export async function POST(req: Request) {
     await db.from("profiles").update({ full_name: fullName }).eq("id", data.user.id).is("full_name", null);
   }
   await auditarIngresoStaff(data.user.id, "codigo", ipDe(req));
-  return Response.json({ ok: true });
+  return respuestaDeIngreso(req, data.session);
 }

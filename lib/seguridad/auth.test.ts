@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Supabase de mentira: getClaims valida en local; getUser es la consulta de red.
 const { auth, estado, consulta } = vi.hoisted(() => {
-  const estado = { rol: "personal" };
+  const estado = { rol: "personal", autorizacion: null as string | null };
   const fila = (tabla: string) =>
     tabla === "profiles" ? { full_name: "Ana Rojas", handle: "ana", role: estado.rol } : tabla === "wallets" ? { address: "GABC" } : null;
   return {
@@ -18,6 +18,7 @@ const { auth, estado, consulta } = vi.hoisted(() => {
 });
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: () => ({ from: consulta }) }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServidor: async () => ({ auth }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(estado.autorizacion ? { authorization: estado.autorizacion } : {}) }));
 
 const { getSessionUser, pasoPendiente } = await import("@/lib/seguridad/auth");
 import type { Usuario } from "@/lib/seguridad/auth";
@@ -27,6 +28,7 @@ const claims = { sub: "u1", email: "ana@x.co", aal: "aal1", amr: [{ method: "pas
 describe("getSessionUser", () => {
   beforeEach(() => {
     estado.rol = "personal";
+    estado.autorizacion = null;
     auth.getClaims.mockReset().mockResolvedValue({ data: { claims }, error: null });
     auth.getUser.mockReset().mockResolvedValue({ data: { user: { id: "u1", factors: [] } }, error: null });
   });
@@ -36,6 +38,25 @@ describe("getSessionUser", () => {
     expect(u).toMatchObject({ id: "u1", email: "ana@x.co", handle: "ana", wallet: "GABC", esStaff: false });
     expect(u?.sesion).toEqual({ aal: "aal1", metodos: claims.amr });
     expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it("la app móvil entra con su token Bearer", async () => {
+    estado.autorizacion = "Bearer tok.de.app";
+    expect(await getSessionUser()).toMatchObject({ id: "u1" });
+    expect(auth.getClaims).toHaveBeenCalledWith("tok.de.app");
+  });
+
+  it("al equipo con token también lo confirma Supabase, con ese token", async () => {
+    estado.rol = "admin";
+    estado.autorizacion = "Bearer tok.del.admin";
+    await getSessionUser();
+    expect(auth.getUser).toHaveBeenCalledWith("tok.del.admin");
+  });
+
+  it("un token mal formado es lo mismo que no tener sesión", async () => {
+    estado.autorizacion = "Bearer abc.def.ghi";
+    auth.getClaims.mockRejectedValue(new Error("Invalid UTF-8 sequence"));
+    expect(await getSessionUser()).toBeNull();
   });
 
   it("sin sesión válida devuelve null", async () => {

@@ -5,6 +5,8 @@
 // usuario: así una política RLS mal configurada no deja a alguien sin panel.
 import "server-only";
 import { createHash } from "node:crypto";
+import { headers } from "next/headers";
+import { tokenBearer } from "@/lib/seguridad/cliente-http";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ErrorApi } from "@/lib/comun/errores";
@@ -34,7 +36,8 @@ export type Usuario = {
 };
 
 /**
- * Devuelve el usuario de la sesión actual, o null.
+ * Devuelve el usuario de la sesión actual, o null. La sesión llega en la
+ * cookie (web) o en "Authorization: Bearer" (app móvil).
  *
  * El token se valida en el servidor con la clave pública del proyecto (ES256),
  * sin ir a Supabase Auth: ahorra una consulta de red en cada pantalla y cada
@@ -44,7 +47,10 @@ export type Usuario = {
  */
 export async function getSessionUser(): Promise<Usuario | null> {
   const supabase = await supabaseServidor();
-  const { data, error } = await supabase.auth.getClaims();
+  // La app móvil manda su token; la web, la cookie (getClaims sin argumento).
+  const token = tokenBearer((await headers()).get("authorization")) ?? undefined;
+  // Un token mal formado hace fallar la decodificación: es lo mismo que no tener sesión.
+  const { data, error } = await supabase.auth.getClaims(token).catch((e: unknown) => ({ data: null, error: e }));
   const claims = data?.claims;
   if (error || !claims?.sub) return null;
   const id = claims.sub;
@@ -78,7 +84,7 @@ export async function getSessionUser(): Promise<Usuario | null> {
   if (esStaff) {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await supabase.auth.getUser(token);
     if (!user || user.id !== id) return null;
     // Cuenta desactivada por un admin (ban de Supabase).
     const baneadoHasta = (user as { banned_until?: string }).banned_until;
