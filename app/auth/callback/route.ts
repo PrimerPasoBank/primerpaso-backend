@@ -1,7 +1,9 @@
 // Vuelta de Google (OAuth con PKCE: ?code=) y de los enlaces de email de
 // Supabase (?token_hash=&type=). Si la sesión viene en el #hash (invitación
 // de un operador), la abre /auth/confirmar en el navegador.
-// Abre la sesión y manda al panel, o al registro si falta un paso (ej. el rol).
+// Abre la sesión y manda a la web: el equipo al panel, los clientes a la app
+// o al registro si les falta un paso. FRONTEND_URL es la dirección de la web
+// (vacía = este mismo servidor).
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { supabaseServidor } from "@/lib/supabase/server";
@@ -9,7 +11,7 @@ import { getSessionUser, pasoPendiente } from "@/lib/seguridad/auth";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const ir = (ruta: string) => NextResponse.redirect(new URL(ruta, url.origin));
+  const ir = (ruta: string) => NextResponse.redirect(new URL(ruta, process.env.FRONTEND_URL || url.origin));
   const supabase = await supabaseServidor();
 
   const code = url.searchParams.get("code");
@@ -32,5 +34,6 @@ export async function GET(req: Request) {
     await supabase.auth.signOut();
     return ir("/ingresar?error=staff_google");
   }
-  return ir(pasoPendiente(user) ? "/registro" : "/panel");
+  if (user.esStaff) return ir("/panel");
+  return ir(pasoPendiente(user) ? "/registro" : "/app");
 }
