@@ -1,0 +1,16 @@
+// Prepara un envío de USDC para que lo firme quien envía.
+import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
+import { prepararEnvio } from "@/lib/pagos/transferencias";
+import { limitarAuth } from "@/lib/seguridad/limite";
+import { envioSchema } from "@/lib/seguridad/validation";
+
+export const POST = manejar(async (req: Request) => {
+  const user = await exigirCliente();
+  // Cada preparación consulta la red y guarda un envío: no se puede repetir sin límite.
+  const limite = await limitarAuth(req, "pagos", user.email);
+  if (limite) return limite;
+  const parsed = envioSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
+  const { handle, monto, nota, clave } = parsed.data;
+  return Response.json(await prepararEnvio(user, { handle, stroops: monto, nota: nota || null, clave }));
+});

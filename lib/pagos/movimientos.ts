@@ -1,0 +1,153 @@
+// Movimientos de la cuenta: se leen de Stellar, se guardan y se les agrega
+// contexto (persona, nota, crédito).
+import "server-only";
+import { ErrorApi, linkTx } from "@/lib/comun/api";
+import { leerMovimientos } from "@/lib/cadena/movimientos";
+import { titulo, type Contexto, type Movimiento } from "@/lib/pagos/describir";
+import { consultarEnvio } from "@/lib/pagos/transferencias";
+import type { Usuario } from "@/lib/seguridad/auth";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export const POR_PAGINA = 20;
+const falla = () => new ErrorApi("No pudimos cargar tus movimientos. Intenta de nuevo en un momento", 503);
+
+/**
+ * Trae de la red lo nuevo de una cuenta. Repetirlo no duplica nada.
+ * Devuelve hasta qué ledger quedó leída.
+ */
+export async function importarMovimientos(profileId: string, address: string): Promise<number> {
+  const db = supabaseAdmin();
+  const w = await db.from("wallets").select("movements_cursor").eq("address", address).eq("profile_id", profileId).maybeSingle();
+  if (w.error || !w.data) throw falla();
+  const { movimientos, cursor, hasta } = await leerMovimientos(address, w.data.movements_cursor);
+  if (movimientos.length) {
+    const { error } = await db.from("account_movements").upsert(
+      movimientos.map((m) => ({
+        event_id: m.eventId,
+        address,
+        profile_id: profileId,
+        direction: m.sentido,
+        counterparty: m.contraparte,
+        amount_stroops: Number(m.stroops),
+        tx_hash: m.txHash,
+        occurred_at: m.fecha,
+      })),
+      { onConflict: "event_id,address", ignoreDuplicates: true },
+    );
+    if (error) throw falla();
+  }
+  // El cursor avanza solo después de guardar: si algo falla, se vuelve a leer.
+  // Y solo si nadie lo movió mientras tanto (la app, otra pestaña o el cron
+  // pueden importar a la vez): así nunca retrocede.
+  const previo = w.data.movements_cursor;
+  if (cursor !== previo) {
+    const q = db.from("wallets").update({ movements_cursor: cursor }).eq("address", address);
+    await (previo === null ? q.is("movements_cursor", null) : q.eq("movements_cursor", previo));
+  }
+  return hasta;
+}
+
+/** Cierra envíos propios que quedaron sin respuesta de la red. */
+async function resolverPendientes(user: Usuario) {
+  const { data } = await supabaseAdmin()
+    .from("transfers").select("id").eq("sender_id", user.id).eq("status", "pending")
+    .order("created_at", { ascending: false }).limit(3);
+  await Promise.allSettled((data ?? []).map((t) => consultarEnvio(user, t.id)));
+}
+
+/**
+ * Saldo con el que se importó por última vez cada cuenta (en este servidor).
+ * Si el saldo no cambió, no hubo movimientos y no hace falta leer la red. El
+ * tope de un minuto cubre el caso raro de recibir y gastar lo mismo entre dos
+ * consultas; el cron completa lo que falte.
+ *
+ * El RPC reparte las consultas entre nodos: el saldo puede venir de uno que
+ * ya vio un pago y los eventos de otro que aún no. Solo se da por al día si
+ * los eventos llegaron al menos al ledger en que se leyó el saldo.
+ */
+const importados = new Map<string, { saldo: bigint; en: number }>();
+const VIGENCIA_MS = 60_000;
+
+/**
+ * Pone al día la cuenta. Si la red falla, se muestra lo ya guardado.
+ * Con el saldo recién leído se salta la lectura de eventos cuando nada
+ * cambió; sin él, siempre lee.
+ */
+export async function actualizarCuenta(user: Usuario, leido?: { saldo: bigint | null; ledger: number }): Promise<void> {
+  const address = user.wallet;
+  if (!address) return;
+  const saldo = leido?.saldo;
+  const visto = importados.get(address);
+  const alDia = saldo != null && visto?.saldo === saldo && Date.now() - visto.en < VIGENCIA_MS;
+  const importar = alDia
+    ? Promise.resolve()
+    : importarMovimientos(user.id, address).then((hasta) => {
+        if (saldo == null || hasta < leido!.ledger) return;
+        if (importados.size > 10_000) importados.clear(); // memoria acotada
+        importados.set(address, { saldo, en: Date.now() });
+      });
+  const r = await Promise.allSettled([resolverPendientes(user), importar]);
+  for (const x of r) if (x.status === "rejected") console.error("[movimientos]", x.reason);
+}
+
+/** Mantiene completas las cuentas de quienes no abren la app (la usa el cron). */
+export async function importarTodas(): Promise<{ cuentas: number; errores: number }> {
+  const { data, error } = await supabaseAdmin().from("wallets").select("profile_id, address");
+  if (error) throw falla();
+  let errores = 0;
+  for (let i = 0; i < data.length; i += 5) {
+    const r = await Promise.allSettled(data.slice(i, i + 5).map((w) => importarMovimientos(w.profile_id, w.address)));
+    errores += r.filter((x) => x.status === "rejected").length;
+  }
+  return { cuentas: data.length, errores };
+}
+
+async function contexto(userId: string, hashes: string[]): Promise<Contexto> {
+  const db = supabaseAdmin();
+  const [t, l, p, g] = await Promise.all([
+    // Los nombres vienen en la misma consulta: una ida a la base menos.
+    db
+      .from("transfers")
+      .select("tx_hash, note, sender_id, de:profiles!transfers_sender_id_fkey(full_name, handle), para:profiles!transfers_recipient_id_fkey(full_name, handle)")
+      .in("tx_hash", hashes)
+      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`),
+    db.from("loans").select("opened_tx_hash").in("opened_tx_hash", hashes),
+    db.from("payments").select("tx_hash").in("tx_hash", hashes),
+    db.from("collateral_events").select("tx_hash, type").in("tx_hash", hashes),
+  ]);
+  if (t.error || l.error || p.error || g.error) throw falla();
+  const nombre = (persona: { full_name: string | null; handle: string | null } | null) =>
+    persona ? persona.full_name?.trim() || `@${persona.handle}` : "Otra persona";
+  return {
+    envios: new Map(t.data.map((x) => [x.tx_hash, { nombre: nombre(x.sender_id === userId ? x.para : x.de), nota: x.note }])),
+    aperturas: new Set(l.data.map((x) => x.opened_tx_hash!)),
+    cuotas: new Set(p.data.map((x) => x.tx_hash)),
+    garantias: new Map(g.data.map((x) => [x.tx_hash, x.type])),
+  };
+}
+
+/** Una página de movimientos, del más nuevo al más antiguo. */
+export async function listarMovimientos(
+  user: Usuario,
+  { antesDe, limite = POR_PAGINA }: { antesDe?: string; limite?: number } = {},
+): Promise<{ movimientos: Movimiento[]; hayMas: boolean }> {
+  let q = supabaseAdmin()
+    .from("account_movements").select("*").eq("profile_id", user.id)
+    .order("event_id", { ascending: false }).limit(limite + 1);
+  if (antesDe) q = q.lt("event_id", antesDe);
+  const { data, error } = await q;
+  if (error) throw falla();
+  const filas = data.slice(0, limite);
+  if (!filas.length) return { movimientos: [], hayMas: false };
+  const c = await contexto(user.id, [...new Set(filas.map((f) => f.tx_hash))]);
+  return {
+    hayMas: data.length > limite,
+    movimientos: filas.map((f) => ({
+      id: f.event_id,
+      ...titulo(f, c),
+      stroops: `${f.direction === "out" ? "-" : ""}${f.amount_stroops}`,
+      fecha: f.occurred_at,
+      link: linkTx(f.tx_hash),
+    })),
+  };
+}
