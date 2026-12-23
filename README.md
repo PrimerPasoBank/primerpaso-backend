@@ -33,7 +33,7 @@ contratos Soroban.
 ```sh
 cp .env.example .env.local   # completar los valores
 npm ci
-npm run dev                  # http://localhost:3000/api/salud
+npm run dev                  # http://localhost:3100/api/salud
 ```
 
 ## Comprobaciones
