@@ -43,6 +43,7 @@ vi.mock("@/lib/pagos/repositorio", () => ({
     m.filas.push(fila);
     return fila;
   },
+  perfilDe: async (id: string) => ({ nombre: id === "ana" ? "Ana Rojas" : id, handle: id }),
   cerrar: async (id: string, status: string) => {
     const f = m.filas.find((x) => x.id === id && x.status === "pending");
     if (f) f.status = status;
@@ -50,7 +51,7 @@ vi.mock("@/lib/pagos/repositorio", () => ({
   },
 }));
 
-const { consultarEnvio, enviar, prepararEnvio } = await import("@/lib/pagos/transferencias");
+const { confirmarDesdeRed, consultarEnvio, enviar, prepararEnvio } = await import("@/lib/pagos/transferencias");
 const ana = { id: "ana", handle: "ana", fullName: "Ana Rojas", wallet: "GANA" } as Usuario;
 const datos = { handle: "carlos", stroops: 200_000_000n, nota: "materiales", clave: "k1" };
 beforeEach(() => { Object.assign(m, inicial()); });
@@ -130,5 +131,23 @@ describe("enviar", () => {
     expect((await consultarEnvio(ana, p.id)).estado).toBe("failed");
     await expect(enviar(ana, { id: p.id, signedXdr: "h1" })).rejects.toThrow("no salió");
     expect(m.enviadas).toBe(0);
+  });
+});
+
+describe("confirmación desde el lector de la red", () => {
+  it("confirma un envío pendiente y avisa a quien recibe una sola vez", async () => {
+    const p = await prepararEnvio(ana, datos);
+    const fila = m.filas.find((f) => f.id === p.id)!;
+    const [a, b] = await Promise.all([confirmarDesdeRed(fila as never), confirmarDesdeRed(fila as never)]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+    expect(fila.status).toBe("confirmed");
+    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana" })]]);
+  });
+
+  it("si la app ya lo confirmó, el lector no vuelve a avisar", async () => {
+    const p = await prepararEnvio(ana, datos);
+    await enviar(ana, { id: p.id, signedXdr: p.hash });
+    expect(await confirmarDesdeRed(m.filas.find((f) => f.id === p.id) as never)).toBe(false);
+    expect(m.avisos).toHaveLength(1);
   });
 });

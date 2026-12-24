@@ -8,7 +8,7 @@ import { auditar, ErrorApi, linkTx, notificar } from "@/lib/comun/api";
 import { construirPagoUsdc, estadoEnRed, hashDe, saldoUsdcConfirmado, validarPago } from "@/lib/cadena/pagos";
 import { enviarYEsperar } from "@/lib/cadena/stellar";
 import { comision } from "@/lib/negocio/tarifas";
-import { buscarPorHandle, cerrar, crear, porClave, porId, type Envio, type Persona } from "@/lib/pagos/repositorio";
+import { buscarPorHandle, cerrar, crear, perfilDe, porClave, porId, type Envio, type Persona } from "@/lib/pagos/repositorio";
 import type { Usuario } from "@/lib/seguridad/auth";
 
 export type DatosEnvio = { handle: string; stroops: bigint; nota: string | null; clave: string };
@@ -64,18 +64,30 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
   return { ...resultado(envio), xdr: envio.unsigned_xdr, vence: envio.expires_at, para: { handle: para.handle, nombre: para.nombre } };
 }
 
+/**
+ * Cierra el envío como confirmado. Solo quien lo cierra avisa: un reintento,
+ * o la app y el lector a la vez, no mandan otro aviso. true si lo cerró este.
+ */
+async function cerrarConfirmado(e: Envio, actorId: string | null, de: { nombre: string; handle: string | null }) {
+  if (!(await cerrar(e.id, "confirmed"))) return false;
+  await auditar(actorId, "transfer_confirmed", "transfer", e.id, { tx_hash: e.tx_hash });
+  await notificar(e.recipient_id, "transfer_received", {
+    transfer_id: e.id,
+    de: de.nombre,
+    handle: de.handle,
+    stroops: String(e.amount_stroops),
+  });
+  return true;
+}
+
 async function confirmar(user: Usuario, e: Envio): Promise<ResultadoEnvio> {
-  // Solo quien lo cierra avisa: un reintento no manda otro aviso.
-  if (await cerrar(e.id, "confirmed")) {
-    await auditar(user.id, "transfer_confirmed", "transfer", e.id, { tx_hash: e.tx_hash });
-    await notificar(e.recipient_id, "transfer_received", {
-      transfer_id: e.id,
-      de: user.fullName?.trim() || `@${user.handle}`,
-      handle: user.handle,
-      stroops: String(e.amount_stroops),
-    });
-  }
+  await cerrarConfirmado(e, user.id, { nombre: user.fullName?.trim() || `@${user.handle}`, handle: user.handle });
   return resultado(e, "confirmed");
+}
+
+/** El lector vio en la red la transacción de este envío: queda confirmado. */
+export async function confirmarDesdeRed(e: Envio): Promise<boolean> {
+  return cerrarConfirmado(e, null, await perfilDe(e.sender_id));
 }
 
 /** Pregunta a la red qué pasó con un envío pendiente y lo deja al día. */

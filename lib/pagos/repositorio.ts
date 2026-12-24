@@ -37,6 +37,21 @@ export async function crear(fila: TablesInsert<"transfers">): Promise<Envio> {
   throw sinBase();
 }
 
+/** Envíos pendientes con alguno de esos hashes (los que el lector vio en la red). */
+export async function pendientesPorHash(hashes: string[]): Promise<Envio[]> {
+  if (!hashes.length) return [];
+  const { data, error } = await supabaseAdmin().from("transfers").select("*").in("tx_hash", hashes).eq("status", "pending");
+  if (error) throw sinBase();
+  return data;
+}
+
+/** Nombre para mostrar y @usuario de un perfil. */
+export async function perfilDe(id: string): Promise<{ nombre: string; handle: string | null }> {
+  const { data, error } = await supabaseAdmin().from("profiles").select("full_name, handle").eq("id", id).maybeSingle();
+  if (error) throw sinBase();
+  return { nombre: data?.full_name?.trim() || `@${data?.handle ?? "alguien"}`, handle: data?.handle ?? null };
+}
+
 /** Cierra un envío pendiente. false si otro pedido ya lo cerró. */
 export async function cerrar(id: string, status: "confirmed" | "failed"): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
