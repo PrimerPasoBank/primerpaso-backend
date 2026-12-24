@@ -3,9 +3,9 @@
 // comprobar que no se paga dos veces y firma otro desafío para comprobar que
 // se rechaza. Uso: npm run cuenta:probar
 import { createHash, createSign, generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
-import { Address } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import { USDC_CONTRACT_ID, acunarUsdcDePrueba, simularLectura } from "@/lib/cadena/stellar";
-import { crearCuentaEnRed, enviarFirmado, ErrorDeRed, prepararEnvio } from "@/lib/modulos/cuenta/adaptadores/red";
+import { crearCuentaEnRed, enviarFirmado, enviarInvocacion, ErrorDeRed, prepararEnvio, prepararInvocacion } from "@/lib/modulos/cuenta/adaptadores/red";
 import { base64url } from "@/lib/modulos/cuenta/dominio/firma";
 
 type Passkey = { clave: Buffer; credencial: Buffer; privada: KeyObject };
@@ -51,8 +51,14 @@ async function main() {
   const ajena = await enviarFirmado(otro, pa, firmar(pa, base64url(randomBytes(32)))).catch((e) => e);
   paso(ajena instanceof ErrorDeRed, "una firma de otro desafío se rechaza antes de pagar comisión");
 
+  // El mismo camino que usan el préstamo, la cuota y el rescate.
+  const args = [Address.fromString(a.direccion).toScVal(), Address.fromString(b.direccion).toScVal(), nativeToScVal(5_000_000n, { type: "i128" })];
+  const inv = await prepararInvocacion(a.direccion, USDC_CONTRACT_ID, "transfer", args);
+  const generica = await enviarInvocacion(inv, pa, firmar(pa, inv.desafio));
+  paso(generica.ok, `invocación de contrato firmada con passkey (${generica.hash})`);
+
   const [sa, sb] = [await saldo(a.direccion), await saldo(b.direccion)];
-  paso(sa === 10_000_000n && sb === 10_000_000n, `saldos finales: A ${sa}, B ${sb} (stroops)`);
+  paso(sa === 5_000_000n && sb === 15_000_000n, `saldos finales: A ${sa}, B ${sb} (stroops)`);
 }
 
 main().catch((e) => {
