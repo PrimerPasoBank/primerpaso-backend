@@ -11,12 +11,21 @@ export type Database = {
         Relationships: [];
       };
       transfers: {
-        Row: { id: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops: number; note: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status: string; confirmed_at: string | null; created_at: string };
-        Insert: { id?: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops?: number; note?: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status?: string; confirmed_at?: string | null; created_at?: string };
+        Row: { id: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops: number; note: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status: string; confirmed_at: string | null; created_at: string; payment_request_id: string | null };
+        Insert: { id?: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops?: number; note?: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status?: string; confirmed_at?: string | null; created_at?: string; payment_request_id?: string | null };
         Update: { status?: string; confirmed_at?: string | null };
         Relationships: [
           { foreignKeyName: "transfers_sender_id_fkey"; columns: ["sender_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
           { foreignKeyName: "transfers_recipient_id_fkey"; columns: ["recipient_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "transfers_payment_request_id_fkey"; columns: ["payment_request_id"]; isOneToOne: false; referencedRelation: "payment_requests"; referencedColumns: ["id"] },
+        ];
+      };
+      payment_requests: {
+        Row: { id: string; code: string; collector_id: string; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string };
+        Insert: { id?: string; code: string; collector_id: string; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string };
+        Update: { status?: string; transfer_id?: string | null; paid_at?: string | null };
+        Relationships: [
+          { foreignKeyName: "payment_requests_collector_id_fkey"; columns: ["collector_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
       chain_cursors: {
