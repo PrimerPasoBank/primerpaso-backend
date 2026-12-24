@@ -2,26 +2,26 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { auditar, ErrorApi, exigirCliente, linkTx, manejar } from "@/lib/comun/api";
-import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { remitente } from "@/lib/cadena/remitente";
+import { LOAN_ID } from "@/lib/cadena/soroban";
+import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
-import { confirmarPreparada, exigirPreparada } from "@/lib/cadena/transacciones";
+import { confirmarPreparada } from "@/lib/cadena/transacciones";
 
-const schema = z.object({
-  claimId: z.string().regex(/^[1-9]\d{0,14}$/),
-  signedXdr: z.string().min(1),
-});
+const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
-  const parsed = schema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) throw new ErrorApi("Falta la transacción firmada o el identificador del reclamo");
-  const { claimId, signedXdr } = parsed.data;
-  const tx = validarXdr(signedXdr, LOAN_ID, "claim_collateral", user.wallet);
-  const hash = Buffer.from(tx.hash()).toString("hex");
-  const preparada = await exigirPreparada(hash, user.id, claimId, "claim_collateral");
-  if (preparada.confirmed_at) return Response.json({ ok: true, hash, link: linkTx(hash) });
+  const body = await req.json().catch(() => ({}));
+  const parsed = schema.safeParse(body);
+  const firmada = firmaDe(body);
+  if (!parsed.success || !firmada) throw new ErrorApi("Falta la confirmación o el identificador del reclamo");
+  const { claimId } = parsed.data;
+  const op = await operacionFirmada(user.wallet, firmada, LOAN_ID, { perfilId: user.id, entityId: claimId, method: "claim_collateral" });
+  if (op.preparada.confirmed_at) {
+    const hash = (op.preparada.result as { hash?: string } | null)?.hash ?? op.clave;
+    return Response.json({ ok: true, hash, link: linkTx(hash) });
+  }
 
   const { data: claim, error } = await supabaseAdmin().from("yield_claims")
     .select("depositor_address, status")
@@ -30,9 +30,9 @@ export const POST = manejar(async (req: Request) => {
   if (!claim || claim.status !== "pending") throw new ErrorApi("Este reclamo ya no está pendiente", 409);
   if (claim.depositor_address !== user.wallet) throw new ErrorApi("Solo quien depositó la garantía puede rescatarla", 403);
 
-  const result = await remitente().enviar(tx);
+  const result = await op.enviar();
   if (!result.ok) throw new ErrorApi(`El rescate falló (${result.detail ?? "sin detalle"})`, 502);
-  await confirmarPreparada(hash, {});
+  await confirmarPreparada(op.clave, { hash: result.hash ?? null });
   await auditar(user.id, "yield_claim_submitted", "yield_claim", claimId, { tx_hash: result.hash });
   sincronizarEnSegundoPlano();
   return Response.json({ ok: true, hash: result.hash, link: linkTx(result.hash) });

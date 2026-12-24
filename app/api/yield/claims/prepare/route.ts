@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
-import { arg, leerReclamoRendimiento, LOAN_ID, prepararParaWallet } from "@/lib/cadena/soroban";
-import { registrarPreparada } from "@/lib/cadena/transacciones";
+import { arg, leerReclamoRendimiento, LOAN_ID } from "@/lib/cadena/soroban";
+import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 
 const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
@@ -26,10 +26,10 @@ export const POST = manejar(async (req: Request) => {
   if (!onchain || onchain.depositor !== user.wallet || Number(onchain.id) !== claimId) {
     throw new ErrorApi("El reclamo ya no está disponible en el contrato", 409);
   }
-  const xdr = await prepararParaWallet(user.wallet, LOAN_ID, "claim_collateral", [
-    arg.address(user.wallet),
-    arg.u64(claimId),
-  ]);
-  await registrarPreparada(xdr, user.id, String(claimId), "claim_collateral");
-  return Response.json({ xdr, claimId });
+  const op = await prepararOperacion(user.wallet, LOAN_ID, [arg.address(user.wallet), arg.u64(claimId)], {
+    perfilId: user.id,
+    entityId: String(claimId),
+    method: "claim_collateral",
+  });
+  return Response.json({ ...op, claimId });
 });
