@@ -14,7 +14,8 @@
     "indexar": "tsx --conditions=react-server --env-file=.env.local scripts/indexar.ts",
     "indexar:probar": "tsx --conditions=react-server --env-file=.env.local scripts/probar-indexador.ts",
     "pagos:probar": "tsx --conditions=react-server --env-file=.env.local scripts/probar-pagos.ts",
-    "renovar": "tsx --conditions=react-server --env-file=.env.local scripts/renovar.ts"
+    "renovar": "tsx --conditions=react-server --env-file=.env.local scripts/renovar.ts",
+    "lector": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/lector.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0",
