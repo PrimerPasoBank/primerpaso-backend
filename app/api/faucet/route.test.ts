@@ -21,5 +21,7 @@ describe("faucet en mainnet", () => {
     // Ni siquiera llega a mirar la sesión.
     expect(sesion).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
-  });
+    // Importa la ruta en frío (con el SDK de Stellar) después de cambiar la
+    // red: con toda la suite en paralelo puede pasar de los 5 s por defecto.
+  }, 30_000);
 });
