@@ -1,15 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal } from "@stellar/stellar-sdk";
 
 const USDC = new Asset("USDC", Keypair.random().publicKey());
-const red = vi.hoisted(() => ({ tx: {} as Record<string, unknown> }));
+const red = vi.hoisted(() => ({ tx: {} as Record<string, unknown>, entradas: [] as unknown[] }));
 vi.mock("@/lib/cadena/stellar", () => ({
   NETWORK_PASSPHRASE: "Test SDF Network ; September 2015",
+  USDC_CONTRACT_ID: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   usdcAsset: async () => USDC,
   conReintentos: (fn: () => unknown) => fn(),
-  rpcServer: () => ({ getTransaction: async () => red.tx }),
+  rpcServer: () => ({
+    getTransaction: async () => red.tx,
+    getLedgerEntries: async () => ({ entries: red.entradas, latestLedger: 77 }),
+  }),
 }));
-const { estadoEnRed, validarPago } = await import("@/lib/cadena/pagos");
+const { claveDeSaldo, estadoEnRed, montoDeEntrada, saldoEnLedger, validarPago } = await import("@/lib/cadena/pagos");
 
 const [ana, carlos, otro] = [Keypair.random(), Keypair.random(), Keypair.random()];
 const esperado = { origen: ana.publicKey(), destino: carlos.publicKey(), stroops: 205_000_000n };
@@ -53,5 +57,29 @@ describe("estadoEnRed", () => {
   ])("%s", async (_, tx, estado) => {
     red.tx = tx;
     expect(await estadoEnRed("h", { creado: new Date(950_000 * 1000), vence })).toBe(estado);
+  });
+});
+
+describe("saldo de una cuenta con passkey (C…)", () => {
+  const C = "CARM23GWITYWTWWQ7HKAZ74GH4TFO3UI6IBDAN4V2LWQMD6P3VGJSAK6";
+  const entrada = (amount: bigint) =>
+    nativeToScVal({ amount, authorized: true, clawback: false }, { type: { amount: ["symbol", "i128"], authorized: ["symbol", null], clawback: ["symbol", null] } });
+
+  it("busca Balance(dirección) en el contrato del USDC", () => {
+    const k = JSON.parse(JSON.stringify(claveDeSaldo(C)));
+    expect(k.contract_data.key).toEqual({ vec: [{ symbol: "Balance" }, { address: C }] });
+    expect(k.contract_data.durability).toBe("persistent");
+  });
+
+  it("lee el monto de la entrada, y 0 si no hay entrada", () => {
+    expect(montoDeEntrada(entrada(12_500_000n))).toBe(12_500_000n);
+    expect(montoDeEntrada(undefined)).toBe(0n);
+  });
+
+  it("sin entrada el saldo es 0, no 'sin activar'", async () => {
+    red.entradas = [];
+    await expect(saldoEnLedger(C)).resolves.toEqual({ saldo: 0n, ledger: 77 });
+    red.entradas = [{ val: { type: "contractData", value: { val: entrada(30_000_000n) } } }];
+    await expect(saldoEnLedger(C)).resolves.toEqual({ saldo: 30_000_000n, ledger: 77 });
   });
 });
