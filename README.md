@@ -52,6 +52,7 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 
 - [Seguridad](docs/seguridad.md)
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
+- [Lector único de la red](docs/lector.md)
 - [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
 - [Diseño de la E3b: cuenta con passkey](docs/diseno/e3b-cuenta-passkey.md) (borrador)
 
