@@ -38,6 +38,7 @@ vi.mock("@/lib/cadena/pagos", () => ({
 }));
 const PERSONAS: Record<string, { id: string; wallet: string | null }> = {
   ana: { id: "ana", wallet: "GANA" }, carlos: { id: "carlos", wallet: "GCARLOS" }, nuevo: { id: "nuevo", wallet: null },
+  rosa: { id: "rosa", wallet: "CROSA" },
 };
 vi.mock("@/lib/pagos/repositorio", () => ({
   buscarPorHandle: async (h: string) => (PERSONAS[h] ? { ...PERSONAS[h], handle: h, nombre: h } : null),
@@ -189,6 +190,13 @@ describe("confirmación desde el lector de la red", () => {
   });
 });
 
+describe("cuenta clásica hacia una cuenta con passkey", () => {
+  it("explica que hace falta la cuenta nueva en lugar de armar un pago imposible", async () => {
+    await expect(prepararEnvio(ana, { ...datos, handle: "rosa" })).rejects.toThrow(/cuenta nueva/);
+    expect(m.filas).toHaveLength(0);
+  });
+});
+
 describe("envíos desde una cuenta con passkey", () => {
   const asercion = (challenge = DESAFIO, origin = "http://localhost:3000") => ({
     authenticatorData: Buffer.from("datos"),
@@ -233,6 +241,11 @@ describe("envíos desde una cuenta con passkey", () => {
     m.firmaValida = false;
     await expect(enviarConPasskey(ana, p.id, asercion())).rejects.toThrow(/validar tu firma/);
     expect(m.filas[0].status).toBe("pending");
+  });
+
+  it("puede enviar a otra cuenta con passkey", async () => {
+    const p = await prepararEnvio(ana, { ...datos, handle: "rosa" });
+    expect(p.passkey?.desafio).toBe(DESAFIO);
   });
 
   it("no acepta la confirmación de una cuenta clásica", async () => {

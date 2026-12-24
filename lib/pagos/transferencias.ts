@@ -93,6 +93,10 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
         expires_at: venceEnvio(new Date()).toISOString(),
       });
     } else {
+      // Un pago clásico no puede ir a una cuenta de contrato (C…).
+      if (para.wallet.startsWith("C")) {
+        throw new ErrorApi(`@${para.handle} ya usa la cuenta nueva con passkey. Crea la tuya en Perfil para enviarle`, 409);
+      }
       const tx = await construirPagoUsdc({ origen: user.wallet, destino: para.wallet, stroops: d.stroops });
       envio = await crear({ ...base, tx_hash: tx.hash, unsigned_xdr: tx.xdr, expires_at: tx.vence.toISOString() });
     }
