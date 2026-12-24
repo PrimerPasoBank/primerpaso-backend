@@ -115,15 +115,14 @@ export function revisarSesionStaff(u: Usuario) {
 }
 
 /**
- * Siguiente paso pendiente del registro, o null si ya terminó. "cuenta" es
- * el login social de Pollar, que de paso vincula la wallet (SEP-10) — por
- * eso va primero: sin wallet no hay nada más que pedir. La universidad y la
- * identidad se piden al usar Crédito, no para abrir la cuenta.
+ * Siguiente paso pendiente del registro, o null si ya terminó. Primero el
+ * @usuario y después la llave: la cuenta de dinero con passkey. La
+ * universidad y la identidad se piden al usar Crédito, no para abrir la cuenta.
  */
-export function pasoPendiente(u: Usuario): "cuenta" | "usuario" | null {
+export function pasoPendiente(u: Usuario): "usuario" | "llave" | null {
   if (u.esStaff) return null;
-  if (!u.wallet) return "cuenta";
-  return u.handle ? null : "usuario";
+  if (!u.handle) return "usuario";
+  return u.wallet ? null : "llave";
 }
 
 /**

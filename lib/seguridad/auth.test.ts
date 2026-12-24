@@ -100,12 +100,17 @@ const BASE: Usuario = {
 };
 
 describe("pasoPendiente", () => {
-  it("sin wallet, el primer paso es 'cuenta' aunque ya tenga usuario", () => {
-    expect(pasoPendiente({ ...BASE, handle: "ana" })).toBe("cuenta");
+  it("sin @usuario, el primer paso es 'usuario', tenga o no cuenta de dinero", () => {
+    expect(pasoPendiente(BASE)).toBe("usuario");
+    expect(pasoPendiente({ ...BASE, wallet: "GABC" })).toBe("usuario");
   });
 
-  it("con wallet pero sin usuario, el paso es 'usuario'", () => {
-    expect(pasoPendiente({ ...BASE, wallet: "GABC" })).toBe("usuario");
+  it("con @usuario pero sin cuenta de dinero, el paso es 'llave' (passkey)", () => {
+    expect(pasoPendiente({ ...BASE, handle: "ana" })).toBe("llave");
+  });
+
+  it("una cuenta con passkey (C…) ya terminó el registro", () => {
+    expect(pasoPendiente({ ...BASE, handle: "ana", wallet: "C" + "A".repeat(55) })).toBeNull();
   });
 
   it.each(["personal", "student", "guarantor"] as const)("una cuenta %s entra sin universidad ni identidad", (role) => {
