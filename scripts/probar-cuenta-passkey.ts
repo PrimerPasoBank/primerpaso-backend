@@ -3,8 +3,8 @@
 // comprobar que no se paga dos veces y firma otro desafío para comprobar que
 // se rechaza. Uso: npm run cuenta:probar
 import { createHash, createSign, generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
-import { Account, Address, Contract, Keypair, nativeToScVal, rpc, TransactionBuilder } from "@stellar/stellar-sdk";
-import { NETWORK_PASSPHRASE, USDC_CONTRACT_ID, enviarYEsperar, rpcServer, simularLectura } from "@/lib/cadena/stellar";
+import { Address } from "@stellar/stellar-sdk";
+import { USDC_CONTRACT_ID, acunarUsdcDePrueba, simularLectura } from "@/lib/cadena/stellar";
 import { crearCuentaEnRed, enviarFirmado, ErrorDeRed, prepararEnvio } from "@/lib/modulos/cuenta/adaptadores/red";
 import { base64url } from "@/lib/modulos/cuenta/dominio/firma";
 
@@ -25,21 +25,6 @@ function firmar(p: Passkey, desafio: string) {
   return { authenticatorData, clientDataJSON, signature };
 }
 
-async function acuñar(destino: string, stroops: bigint) {
-  const emisor = Keypair.fromSecret(process.env.USDC_ISSUER_SECRET ?? "");
-  const server = rpcServer();
-  const c = await server.getAccount(emisor.publicKey());
-  const tx = new TransactionBuilder(new Account(c.accountId(), c.sequenceNumber()), { fee: "100", networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(new Contract(USDC_CONTRACT_ID).call("mint", Address.fromString(destino).toScVal(), nativeToScVal(stroops, { type: "i128" })))
-    .setTimeout(60)
-    .build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
-  const lista = rpc.assembleTransaction(tx, sim).build();
-  lista.sign(emisor);
-  return enviarYEsperar(lista);
-}
-
 const saldo = async (d: string) => BigInt((await simularLectura(USDC_CONTRACT_ID, "balance", [Address.fromString(d).toScVal()])) as bigint);
 const paso = (ok: boolean, texto: string) => {
   console.log(`${ok ? "✔" : "✘"} ${texto}`);
@@ -52,7 +37,7 @@ async function main() {
   const b = await crearCuentaEnRed(pb.clave, pb.credencial);
   paso(a.resultado.ok && b.resultado.ok, `cuentas creadas: ${a.direccion} y ${b.direccion}`);
 
-  paso((await acuñar(a.direccion, 20_000_000n)).ok, "2 USDC de prueba en la cuenta A");
+  paso((await acunarUsdcDePrueba(a.direccion, 20_000_000n)).ok, "2 USDC de prueba en la cuenta A");
 
   const preparado = await prepararEnvio(a.direccion, b.direccion, 10_000_000n);
   const asercion = firmar(pa, preparado.desafio);
