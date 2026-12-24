@@ -5,6 +5,7 @@
 // cada transacción una sola vez.
 import "server-only";
 import { auditar, ErrorApi, linkTx, notificar } from "@/lib/comun/api";
+import { registrarEventos } from "@/lib/comun/eventos";
 import { construirPagoUsdc, estadoEnRed, hashDe, saldoUsdcConfirmado, validarPago } from "@/lib/cadena/pagos";
 import { enviarYEsperar } from "@/lib/cadena/stellar";
 import { comision } from "@/lib/negocio/tarifas";
@@ -71,6 +72,14 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
 async function cerrarConfirmado(e: Envio, actorId: string | null, de: { nombre: string; handle: string | null }) {
   if (!(await cerrar(e.id, "confirmed"))) return false;
   await auditar(actorId, "transfer_confirmed", "transfer", e.id, { tx_hash: e.tx_hash });
+  await registrarEventos([
+    {
+      tipo: "envio_confirmado",
+      modulo: "pagos",
+      clave: `envio:${e.id}`,
+      datos: { transfer_id: e.id, sender_id: e.sender_id, recipient_id: e.recipient_id, stroops: String(e.amount_stroops) },
+    },
+  ]);
   await notificar(e.recipient_id, "transfer_received", {
     transfer_id: e.id,
     de: de.nombre,

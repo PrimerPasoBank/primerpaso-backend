@@ -5,6 +5,7 @@ type Fila = { id: string; sender_id: string; client_key: string; status: string 
 const inicial = () => ({
   filas: [] as Fila[],
   avisos: [] as unknown[],
+  eventos: [] as unknown[],
   saldo: 1_000_000_000n as bigint | null,
   destinoActivo: true,
   estado: "pendiente",
@@ -20,6 +21,7 @@ vi.mock("@/lib/comun/api", () => ({
   linkTx: (h: string) => `link/${h}`,
   notificar: async (...a: unknown[]) => { m.avisos.push(a); },
 }));
+vi.mock("@/lib/comun/eventos", () => ({ registrarEventos: async (e: unknown[]) => { m.eventos.push(...e); } }));
 vi.mock("@/lib/cadena/stellar", () => ({ enviarYEsperar: async () => { m.enviadas++; return { ok: m.aceptada }; } }));
 vi.mock("@/lib/cadena/pagos", () => ({
   saldoUsdcConfirmado: async (a: string) => (a === "GANA" ? m.saldo : m.destinoActivo ? 0n : null),
@@ -142,6 +144,7 @@ describe("confirmación desde el lector de la red", () => {
     expect([a, b].filter(Boolean)).toHaveLength(1);
     expect(fila.status).toBe("confirmed");
     expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana" })]]);
+    expect(m.eventos).toEqual([expect.objectContaining({ tipo: "envio_confirmado", clave: `envio:${p.id}` })]);
   });
 
   it("si la app ya lo confirmó, el lector no vuelve a avisar", async () => {
