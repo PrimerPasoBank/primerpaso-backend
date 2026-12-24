@@ -6,9 +6,9 @@
 import { exigirCliente, manejar, ErrorApi, periodoSegundos } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { exigirIdentidad, solicitudParaActuar, posicionDeSolicitud } from "@/lib/creditos/prestamos";
-import { LOAN_ID, aStroops, arg, leerPosicion, operatorKeypair, prepararParaWallet } from "@/lib/cadena/soroban";
+import { LOAN_ID, aStroops, arg, leerPosicion, operatorKeypair } from "@/lib/cadena/soroban";
 import { tieneTrustlineUsdc, balanceUsdc } from "@/lib/cadena/stellar";
-import { registrarPreparada } from "@/lib/cadena/transacciones";
+import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
@@ -29,13 +29,12 @@ export const POST = manejar(async (req: Request) => {
     if ((await balanceUsdc(wallet)) < monto) {
       throw new ErrorApi(`Necesitas ${Number(app.collateral_amount)} USDC en tu wallet para la garantía`);
     }
-    const xdr = await prepararParaWallet(wallet, LOAN_ID, "deposit_collateral", [
-      arg.address(wallet),
-      arg.address(walletEstudiante),
-      arg.i128(monto),
-    ]);
-    await registrarPreparada(xdr, user.id, app.id, "deposit_collateral");
-    return Response.json({ xdr, monto: Number(app.collateral_amount) });
+    const op = await prepararOperacion(wallet, LOAN_ID, [arg.address(wallet), arg.address(walletEstudiante), arg.i128(monto)], {
+      perfilId: user.id,
+      entityId: app.id,
+      method: "deposit_collateral",
+    });
+    return Response.json({ ...op, monto: Number(app.collateral_amount) });
   }
 
   // step === "open"
@@ -48,10 +47,9 @@ export const POST = manejar(async (req: Request) => {
 
   const periodo = periodoSegundos();
   const primerVencimiento = Math.floor(Date.now() / 1000) + periodo;
-  const xdr = await prepararParaWallet(
+  const op = await prepararOperacion(
     wallet,
     LOAN_ID,
-    "open_loan",
     [
       arg.address(operatorKeypair().publicKey()),
       arg.u64(posicion),
@@ -60,8 +58,8 @@ export const POST = manejar(async (req: Request) => {
       arg.u64(primerVencimiento),
       arg.u64(periodo),
     ],
+    { perfilId: user.id, entityId: app.id, method: "open_loan" },
     [operatorKeypair()],
   );
-  await registrarPreparada(xdr, user.id, app.id, "open_loan");
-  return Response.json({ xdr, primerVencimiento, periodo });
+  return Response.json({ ...op, primerVencimiento, periodo });
 });

@@ -1,29 +1,33 @@
-// Envía a la red la transacción de un paso del préstamo, ya firmada con la
-// wallet. La caché la actualiza el indexador en segundo plano.
+// Envía a la red un paso del préstamo ya firmado (transacción de la wallet o
+// firma de la passkey). La caché la actualiza el indexador en segundo plano.
 import { exigirCliente, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { solicitudParaActuar } from "@/lib/creditos/prestamos";
-import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { remitente } from "@/lib/cadena/remitente";
+import { LOAN_ID } from "@/lib/cadena/soroban";
+import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
-import { exigirPreparada, confirmarPreparada } from "@/lib/cadena/transacciones";
+import { confirmarPreparada } from "@/lib/cadena/transacciones";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
-  const parsed = pasoPrestamoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success || !parsed.data.signedXdr) throw new ErrorApi("Falta la transacción firmada");
-  const { applicationId, step, signedXdr } = parsed.data;
+  const body = await req.json().catch(() => ({}));
+  const parsed = pasoPrestamoSchema.safeParse(body);
+  const firmada = firmaDe(body);
+  if (!parsed.success || !firmada || !user.wallet) throw new ErrorApi("Falta la confirmación de la operación");
+  const { applicationId, step } = parsed.data;
   const metodo = step === "deposit" ? "deposit_collateral" : "open_loan";
-  const tx = validarXdr(signedXdr, LOAN_ID, metodo, user.wallet!);
-  const hash = Buffer.from(tx.hash()).toString("hex");
-  const preparada = await exigirPreparada(hash, user.id, applicationId, metodo);
-  if (preparada.confirmed_at) return Response.json({ ok: true, hash, link: linkTx(hash), ...(preparada.result as object) });
+  const op = await operacionFirmada(user.wallet, firmada, LOAN_ID, { perfilId: user.id, entityId: applicationId, method: metodo });
+  if (op.preparada.confirmed_at) {
+    const previo = op.preparada.result as { hash?: string } | null;
+    const hash = previo?.hash ?? op.clave;
+    return Response.json({ ok: true, hash, link: linkTx(hash), ...(previo as object) });
+  }
   const { app } = await solicitudParaActuar(applicationId, user);
-  const r = await remitente().enviar(tx);
+  const r = await op.enviar();
   if (!r.ok) throw new ErrorApi(`La transacción falló (${r.detail ?? "sin detalle"})`, 502);
 
   const id = r.returnValue !== undefined ? Number(r.returnValue as bigint) : null;
-  await confirmarPreparada(hash, step === "deposit" ? { positionId: id } : { loanId: id });
+  await confirmarPreparada(op.clave, step === "deposit" ? { positionId: id, hash: r.hash ?? null } : { loanId: id, hash: r.hash ?? null });
   if (step === "deposit") {
     await auditar(user.id, "collateral_deposited", "loan_application", app.id, {
       position_id: id,
