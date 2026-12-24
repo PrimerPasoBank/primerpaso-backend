@@ -24,7 +24,18 @@ const nuevo = () => ({ id: `u${++n}`, wallet: `G${n}` }) as Usuario;
 
 describe("actualizarCuenta", () => {
   beforeEach(() => leer.mockReset().mockResolvedValue({ movimientos: [], cursor: "c1", hasta: 100 }));
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("con el lector único activo no lee la red por cada persona", async () => {
+    vi.stubEnv("LECTOR_ACTIVO", "true");
+    const u = nuevo();
+    await actualizarCuenta(u, { saldo: 100n, ledger: 100 });
+    await actualizarCuenta(u);
+    expect(leer).not.toHaveBeenCalled();
+  });
 
   it("con el mismo saldo no vuelve a leer la red", async () => {
     const u = nuevo();
