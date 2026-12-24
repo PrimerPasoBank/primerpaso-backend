@@ -69,6 +69,13 @@ const importados = new Map<string, { saldo: bigint; en: number }>();
 const VIGENCIA_MS = 60_000;
 
 /**
+ * Con el lector único corriendo (LECTOR_ACTIVO=true) los movimientos ya están
+ * en la base: la API no lee la red por cada persona ni guarda nada en su
+ * memoria. Sin él, cada pantalla importa lo suyo (modo de desarrollo).
+ */
+export const lectorActivo = () => process.env.LECTOR_ACTIVO === "true";
+
+/**
  * Pone al día la cuenta. Si la red falla, se muestra lo ya guardado.
  * Con el saldo recién leído se salta la lectura de eventos cuando nada
  * cambió; sin él, siempre lee.
@@ -76,6 +83,10 @@ const VIGENCIA_MS = 60_000;
 export async function actualizarCuenta(user: Usuario, leido?: { saldo: bigint | null; ledger: number }): Promise<void> {
   const address = user.wallet;
   if (!address) return;
+  if (lectorActivo()) {
+    await resolverPendientes(user).catch((e) => console.error("[movimientos]", e));
+    return;
+  }
   const saldo = leido?.saldo;
   const visto = importados.get(address);
   const alDia = saldo != null && visto?.saldo === saldo && Date.now() - visto.en < VIGENCIA_MS;
@@ -119,7 +130,7 @@ async function contexto(userId: string, hashes: string[]): Promise<Contexto> {
   const nombre = (persona: { full_name: string | null; handle: string | null } | null) =>
     persona ? persona.full_name?.trim() || `@${persona.handle}` : "Otra persona";
   return {
-    envios: new Map(t.data.map((x) => [x.tx_hash, { nombre: nombre(x.sender_id === userId ? x.para : x.de), nota: x.note }])),
+    envios: new Map(t.data.flatMap((x) => (x.tx_hash ? [[x.tx_hash, { nombre: nombre(x.sender_id === userId ? x.para : x.de), nota: x.note }] as const] : []))),
     aperturas: new Set(l.data.map((x) => x.opened_tx_hash!)),
     cuotas: new Set(p.data.map((x) => x.tx_hash)),
     garantias: new Map(g.data.map((x) => [x.tx_hash, x.type])),

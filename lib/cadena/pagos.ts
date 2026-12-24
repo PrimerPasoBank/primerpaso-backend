@@ -1,8 +1,8 @@
 // Pagos de USDC en Stellar: una transacción con una sola operación de pago, que
 // firma quien envía. El servidor nunca tiene la llave ni el dinero.
 import "server-only";
-import { BASE_FEE, Keypair, Operation, TransactionBuilder, xdr as X, type Transaction } from "@stellar/stellar-sdk";
-import { NETWORK_PASSPHRASE, conReintentos, rpcServer, usdcAsset } from "@/lib/cadena/stellar";
+import { Address, BASE_FEE, Keypair, Operation, scValToNative, StrKey, TransactionBuilder, xdr as X, type Transaction } from "@stellar/stellar-sdk";
+import { NETWORK_PASSPHRASE, USDC_CONTRACT_ID, conReintentos, rpcServer, usdcAsset } from "@/lib/cadena/stellar";
 import { stroopsADecimal } from "@/lib/pagos/montos";
 import { ErrorApi } from "@/lib/comun/errores";
 
@@ -23,6 +23,7 @@ export async function saldoUsdcConfirmado(address: string): Promise<bigint | nul
 
 /** Saldo y el ledger en que se leyó (para saber si los eventos ya llegaron ahí). */
 export async function saldoEnLedger(address: string): Promise<{ saldo: bigint | null; ledger: number }> {
+  if (StrKey.isValidContract(address)) return saldoDeContrato(address);
   const usdc = await usdcAsset();
   const key = X.LedgerKey.trustline(
     new X.LedgerKeyTrustLine({
@@ -33,6 +34,34 @@ export async function saldoEnLedger(address: string): Promise<{ saldo: bigint | 
   const { entries, latestLedger } = await conReintentos(() => rpcServer().getLedgerEntries(key));
   const val = entries[0]?.val;
   return { saldo: val?.type === "trustline" ? BigInt(val.value.balance) : null, ledger: latestLedger };
+}
+
+/** Dónde guarda el contrato del USDC el saldo de una dirección: Balance(dirección). */
+export function claveDeSaldo(address: string): X.LedgerKey {
+  return X.LedgerKey.contractData(
+    new X.LedgerKeyContractData({
+      contract: Address.fromString(USDC_CONTRACT_ID).toScAddress(),
+      key: X.ScVal.scvVec([X.ScVal.scvSymbol("Balance"), Address.fromString(address).toScVal()]),
+      durability: X.ContractDataDurability.persistent,
+    }),
+  );
+}
+
+/** El monto de una entrada de saldo del contrato del USDC ({ amount, authorized, clawback }). */
+export function montoDeEntrada(valor: X.ScVal | undefined): bigint {
+  if (!valor) return 0n;
+  const v = scValToNative(valor) as { amount?: bigint } | bigint;
+  return typeof v === "bigint" ? v : BigInt(v.amount ?? 0n);
+}
+
+/**
+ * Una cuenta C… (passkey) guarda el USDC dentro del contrato del USDC. Sin
+ * entrada, el saldo es 0: no hay paso de activar la cuenta.
+ */
+async function saldoDeContrato(address: string): Promise<{ saldo: bigint; ledger: number }> {
+  const { entries, latestLedger } = await conReintentos(() => rpcServer().getLedgerEntries(claveDeSaldo(address)));
+  const val = entries[0]?.val;
+  return { saldo: val?.type === "contractData" ? montoDeEntrada(val.value.val) : 0n, ledger: latestLedger };
 }
 
 export async function construirPagoUsdc({ origen, destino, stroops }: Pago) {

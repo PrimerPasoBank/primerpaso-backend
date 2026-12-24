@@ -1,23 +1,26 @@
-// Envía el pago ya firmado con la wallet; la caché se actualiza en segundo plano.
+// Envía el pago ya firmado (wallet o passkey); la caché se actualiza en segundo plano.
 import { exigirCliente, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
 import { pagoSchema } from "@/lib/seguridad/validation";
-import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { enviarYEsperar } from "@/lib/cadena/stellar";
+import { LOAN_ID } from "@/lib/cadena/soroban";
+import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
-import { exigirPreparada, confirmarPreparada } from "@/lib/cadena/transacciones";
+import { confirmarPreparada } from "@/lib/cadena/transacciones";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
-  const parsed = pagoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success || !parsed.data.signedXdr) throw new ErrorApi("Falta la transacción firmada");
+  const body = await req.json().catch(() => ({}));
+  const parsed = pagoSchema.safeParse(body);
+  const firmada = firmaDe(body);
+  if (!parsed.success || !firmada || !user.wallet) throw new ErrorApi("Falta la confirmación del pago");
 
-  const tx = validarXdr(parsed.data.signedXdr, LOAN_ID, "repay", user.wallet ?? "");
-  const hash = Buffer.from(tx.hash()).toString("hex");
-  const preparada = await exigirPreparada(hash, user.id, String(parsed.data.loanId), "repay");
-  if (preparada.confirmed_at) return Response.json({ ok: true, hash, link: linkTx(hash) });
-  const r = await enviarYEsperar(tx);
+  const op = await operacionFirmada(user.wallet, firmada, LOAN_ID, { perfilId: user.id, entityId: String(parsed.data.loanId), method: "repay" });
+  if (op.preparada.confirmed_at) {
+    const hash = (op.preparada.result as { hash?: string } | null)?.hash ?? op.clave;
+    return Response.json({ ok: true, hash, link: linkTx(hash) });
+  }
+  const r = await op.enviar();
   if (!r.ok) throw new ErrorApi(`El pago falló (${r.detail ?? "sin detalle"})`, 502);
-  await confirmarPreparada(hash, {});
+  await confirmarPreparada(op.clave, { hash: r.hash ?? null });
 
   await auditar(user.id, "payment_submitted", "loan", String(parsed.data.loanId), { tx_hash: r.hash });
   sincronizarEnSegundoPlano();

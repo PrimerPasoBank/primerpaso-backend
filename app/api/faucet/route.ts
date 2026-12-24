@@ -2,7 +2,8 @@
 //  - "airdrop":   fondea XLM con Friendbot.
 //  - "trustline": devuelve el XDR de changeTrust al USDC para firmar con la wallet.
 //  - "submit":    envía la trustline ya firmada.
-//  - "usdc":      el emisor envía USDC de prueba (requiere trustline).
+//  - "usdc":      el emisor envía USDC de prueba (requiere trustline). A una
+//                 cuenta con passkey (C…) se acuña directo: no usa trustline.
 // En mainnet no existe: ni dinero de prueba ni reenvío de transacciones ajenas.
 import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
 import {
@@ -10,13 +11,15 @@ import {
   tieneTrustlineUsdc,
   construirTrustlineXdr,
   enviarUsdcDePrueba,
+  acunarUsdcDePrueba,
   enviarXdrFirmado,
   NETWORK_PASSPHRASE,
 } from "@/lib/cadena/stellar";
-import { Networks } from "@stellar/stellar-sdk";
+import { Networks, StrKey } from "@stellar/stellar-sdk";
 
 /** USDC de prueba por solicitud: alcanza para la garantía del ejemplo (1.250) + intereses. */
 const MONTO_USDC = "1500";
+const MONTO_STROOPS = 1500n * 10_000_000n;
 
 export async function POST(req: Request) {
   if (NETWORK_PASSPHRASE === Networks.PUBLIC) return errorJson("No encontrado", 404);
@@ -27,6 +30,12 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const action: string = body?.action ?? "";
   const address = user.wallet;
+
+  if (StrKey.isValidContract(address)) {
+    if (action !== "usdc") return errorJson("Tu cuenta no necesita este paso", 400);
+    const r = await acunarUsdcDePrueba(address, MONTO_STROOPS);
+    return Response.json(r, { status: r.ok ? 200 : 502 });
+  }
 
   if (action === "airdrop") {
     const r = await fundWithFriendbot(address);

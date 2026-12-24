@@ -37,6 +37,21 @@ export async function crear(fila: TablesInsert<"transfers">): Promise<Envio> {
   throw sinBase();
 }
 
+/** Envíos pendientes con alguno de esos hashes (los que el lector vio en la red). */
+export async function pendientesPorHash(hashes: string[]): Promise<Envio[]> {
+  if (!hashes.length) return [];
+  const { data, error } = await supabaseAdmin().from("transfers").select("*").in("tx_hash", hashes).eq("status", "pending");
+  if (error) throw sinBase();
+  return data;
+}
+
+/** Nombre para mostrar y @usuario de un perfil. */
+export async function perfilDe(id: string): Promise<{ nombre: string; handle: string | null }> {
+  const { data, error } = await supabaseAdmin().from("profiles").select("full_name, handle").eq("id", id).maybeSingle();
+  if (error) throw sinBase();
+  return { nombre: data?.full_name?.trim() || `@${data?.handle ?? "alguien"}`, handle: data?.handle ?? null };
+}
+
 /** Cierra un envío pendiente. false si otro pedido ya lo cerró. */
 export async function cerrar(id: string, status: "confirmed" | "failed"): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
@@ -48,4 +63,42 @@ export async function cerrar(id: string, status: "confirmed" | "failed"): Promis
   // El dinero pudo haberse movido: no se dice lo contrario.
   if (error) throw new ErrorApi("No pudimos actualizar el envío. Revisa tus movimientos antes de repetirlo", 503);
   return data.length > 0;
+}
+
+export type WalletPropia = Pick<Tables<"wallets">, "address" | "kind" | "credential_id" | "public_key">;
+
+/** La wallet principal de la persona, con lo necesario para firmar con passkey. */
+export async function walletDe(perfilId: string): Promise<WalletPropia | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("wallets")
+    .select("address, kind, credential_id, public_key")
+    .eq("profile_id", perfilId)
+    .eq("is_primary", true)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw sinBase();
+  return data;
+}
+
+/** Guarda el hash de la transacción de un envío todavía pendiente. */
+export async function guardarHash(id: string, hash: string): Promise<void> {
+  const { error } = await supabaseAdmin().from("transfers").update({ tx_hash: hash }).eq("id", id).eq("status", "pending");
+  if (error) throw new ErrorApi("No pudimos guardar el envío. Revisa tus movimientos antes de repetirlo", 503);
+}
+
+/** La salida de dinero de este envío, si el lector ya la vio en la red. */
+export async function salidaDe(e: Envio): Promise<{ tx_hash: string } | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("account_movements")
+    .select("tx_hash")
+    .eq("address", e.sender_address)
+    .eq("direction", "out")
+    .eq("counterparty", e.recipient_address)
+    .eq("amount_stroops", e.amount_stroops)
+    .gte("occurred_at", e.created_at)
+    .order("occurred_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw sinBase();
+  return data;
 }

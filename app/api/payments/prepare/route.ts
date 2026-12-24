@@ -1,13 +1,13 @@
-// Prepara el pago de una cuota en USDC (on-chain) para firmar con la wallet.
+// Prepara el pago de una cuota en USDC (on-chain) para firmar con la wallet o la passkey.
 // Sin montos, paga la próxima cuota completa: interés pendiente + capital.
 // Puede pagar el estudiante o su garante.
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirCliente, manejar, ErrorApi } from "@/lib/comun/api";
 import { pagoSchema } from "@/lib/seguridad/validation";
 import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
-import { LOAN_ID, aStroops, aUsdc, arg, cotizarPago, prepararParaWallet } from "@/lib/cadena/soroban";
+import { LOAN_ID, aStroops, aUsdc, arg, cotizarPago } from "@/lib/cadena/soroban";
 import { balanceUsdc } from "@/lib/cadena/stellar";
-import { registrarPreparada } from "@/lib/cadena/transacciones";
+import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
@@ -36,12 +36,11 @@ export const POST = manejar(async (req: Request) => {
     throw new ErrorApi(`Saldo insuficiente: necesitas ${aUsdc(capital + interes)} USDC`);
   }
 
-  const xdr = await prepararParaWallet(user.wallet, LOAN_ID, "repay", [
-    arg.address(user.wallet),
-    arg.u64(loanId),
-    arg.i128(capital),
-    arg.i128(interes),
-  ]);
-  await registrarPreparada(xdr, user.id, String(loanId), "repay");
-  return Response.json({ xdr, capital: aUsdc(capital), interes: aUsdc(interes), total: aUsdc(capital + interes) });
+  const op = await prepararOperacion(
+    user.wallet,
+    LOAN_ID,
+    [arg.address(user.wallet), arg.u64(loanId), arg.i128(capital), arg.i128(interes)],
+    { perfilId: user.id, entityId: String(loanId), method: "repay" },
+  );
+  return Response.json({ ...op, capital: aUsdc(capital), interes: aUsdc(interes), total: aUsdc(capital + interes) });
 });

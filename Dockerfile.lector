@@ -1,0 +1,16 @@
+# Lector único de la red (npm run lector) para un servicio de procesos
+# permanentes (Railway, Fly.io…). La API sigue en Vercel.
+#   docker build -f Dockerfile.lector -t primerpaso-lector .
+# Variables: las mismas del backend que usa el lector (Supabase, Stellar RPC,
+# USDC). Ver docs/lector.md.
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+# tsx corre el TypeScript sin compilar: es de desarrollo, se instala igual.
+RUN npm ci --ignore-scripts --include=dev && npm cache clean --force
+COPY tsconfig.json ./
+COPY lib ./lib
+COPY scripts/lector.ts ./scripts/lector.ts
+USER node
+CMD ["npx", "tsx", "--conditions=react-server", "scripts/lector.ts"]

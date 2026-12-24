@@ -2,6 +2,7 @@
 import "server-only";
 import {
   Account,
+  Address,
   Asset,
   BASE_FEE,
   Contract,
@@ -127,6 +128,28 @@ export async function enviarUsdcDePrueba(destino: string, monto: string) {
     .build();
   tx.sign(issuer);
   return enviarYEsperar(tx);
+}
+
+/**
+ * Acuña USDC de prueba hacia una cuenta con passkey (C…): un pago clásico no
+ * llega a un contrato, así que el emisor llama a mint del contrato del USDC.
+ * Solo testnet.
+ */
+export async function acunarUsdcDePrueba(destino: string, stroops: bigint) {
+  if (NETWORK_PASSPHRASE === Networks.PUBLIC) return { ok: false, detail: "El faucet solo está disponible en testnet" };
+  const issuer = issuerKeypair();
+  if (!issuer) return { ok: false, detail: "Falta USDC_ISSUER_SECRET (faucet de testnet)" };
+  const server = rpcServer();
+  const c = await conReintentos(() => server.getAccount(issuer.publicKey()));
+  const tx = new TransactionBuilder(new Account(c.accountId(), c.sequenceNumber()), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(new Contract(USDC_CONTRACT_ID).call("mint", Address.fromString(destino).toScVal(), nativeToScVal(stroops, { type: "i128" })))
+    .setTimeout(60)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) return { ok: false, detail: "La red rechazó el dinero de prueba" };
+  const lista = rpc.assembleTransaction(tx, sim).build();
+  lista.sign(issuer);
+  return enviarYEsperar(lista);
 }
 
 const esperar = (ms: number) => new Promise((s) => setTimeout(s, ms));

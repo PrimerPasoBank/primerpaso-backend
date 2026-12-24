@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@/lib/seguridad/auth";
 
-type Fila = { id: string; sender_id: string; client_key: string; status: string };
+type Fila = { id: string; sender_id: string; client_key: string; status: string; tx_hash?: string | null; func_xdr?: string | null };
 const inicial = () => ({
   filas: [] as Fila[],
   avisos: [] as unknown[],
+  eventos: [] as unknown[],
   saldo: 1_000_000_000n as bigint | null,
   destinoActivo: true,
   estado: "pendiente",
   aceptada: true,
   enviadas: 0,
   n: 0,
+  // Cuenta con passkey
+  kind: "clasica" as "clasica" | "contrato",
+  salida: null as { tx_hash: string } | null,
+  firmaValida: true,
+  vence: new Date(Date.now() + 60_000),
 });
 const m = inicial();
 
@@ -20,7 +26,8 @@ vi.mock("@/lib/comun/api", () => ({
   linkTx: (h: string) => `link/${h}`,
   notificar: async (...a: unknown[]) => { m.avisos.push(a); },
 }));
-vi.mock("@/lib/cadena/stellar", () => ({ enviarYEsperar: async () => { m.enviadas++; return { ok: m.aceptada }; } }));
+vi.mock("@/lib/comun/eventos", () => ({ registrarEventos: async (e: unknown[]) => { m.eventos.push(...e); } }));
+vi.mock("@/lib/cadena/remitente", () => ({ remitente: () => ({ enviar: async () => { m.enviadas++; return { ok: m.aceptada }; } }) }));
 vi.mock("@/lib/cadena/pagos", () => ({
   saldoUsdcConfirmado: async (a: string) => (a === "GANA" ? m.saldo : m.destinoActivo ? 0n : null),
   construirPagoUsdc: async () => ({ xdr: `xdr${++m.n}`, hash: `h${m.n}`, vence: new Date() }),
@@ -31,6 +38,7 @@ vi.mock("@/lib/cadena/pagos", () => ({
 }));
 const PERSONAS: Record<string, { id: string; wallet: string | null }> = {
   ana: { id: "ana", wallet: "GANA" }, carlos: { id: "carlos", wallet: "GCARLOS" }, nuevo: { id: "nuevo", wallet: null },
+  rosa: { id: "rosa", wallet: "CROSA" },
 };
 vi.mock("@/lib/pagos/repositorio", () => ({
   buscarPorHandle: async (h: string) => (PERSONAS[h] ? { ...PERSONAS[h], handle: h, nombre: h } : null),
@@ -43,6 +51,16 @@ vi.mock("@/lib/pagos/repositorio", () => ({
     m.filas.push(fila);
     return fila;
   },
+  perfilDe: async (id: string) => ({ nombre: id === "ana" ? "Ana Rojas" : id, handle: id }),
+  walletDe: async () =>
+    m.kind === "contrato"
+      ? { address: "GANA", kind: "contrato", credential_id: "Y3JlZGVuY2lhbA", public_key: "04" + "ab".repeat(64) }
+      : { address: "GANA", kind: "clasica", credential_id: null, public_key: null },
+  guardarHash: async (id: string, hash: string) => {
+    const f = m.filas.find((x) => x.id === id && x.status === "pending");
+    if (f) f.tx_hash = hash;
+  },
+  salidaDe: async () => m.salida,
   cerrar: async (id: string, status: string) => {
     const f = m.filas.find((x) => x.id === id && x.status === "pending");
     if (f) f.status = status;
@@ -50,7 +68,27 @@ vi.mock("@/lib/pagos/repositorio", () => ({
   },
 }));
 
-const { consultarEnvio, enviar, prepararEnvio } = await import("@/lib/pagos/transferencias");
+const DESAFIO = "desafio-del-envio-1234";
+class ErrorDeRed extends Error {}
+vi.mock("@/lib/modulos/cuenta/config", () => ({ configCuenta: () => ({ origenes: ["http://localhost:3000"], rpId: "localhost" }) }));
+vi.mock("@/lib/modulos/cuenta/dominio/envio", async () => {
+  const real = await vi.importActual<typeof import("@/lib/modulos/cuenta/dominio/envio")>("@/lib/modulos/cuenta/dominio/envio");
+  return { ...real, venceEnvio: () => m.vence };
+});
+vi.mock("@/lib/modulos/cuenta/adaptadores/red", () => ({
+  ErrorDeRed,
+  prepararEnvio: async () => ({ func: "F", auth: "A", vence: 100, desafio: DESAFIO }),
+  nonceDe: () => `n${++m.n}`,
+  desafioDe: () => DESAFIO,
+  enviarFirmado: async (_p: unknown, _l: unknown, _a: unknown, antes: (h: string) => Promise<void>) => {
+    if (!m.firmaValida) throw new ErrorDeRed("firma");
+    await antes(`hp${m.n}`);
+    m.enviadas++;
+    return { ok: m.aceptada, hash: `hp${m.n}` };
+  },
+}));
+
+const { confirmarDesdeRed, consultarEnvio, enviar, enviarConPasskey, prepararEnvio } = await import("@/lib/pagos/transferencias");
 const ana = { id: "ana", handle: "ana", fullName: "Ana Rojas", wallet: "GANA" } as Usuario;
 const datos = { handle: "carlos", stroops: 200_000_000n, nota: "materiales", clave: "k1" };
 beforeEach(() => { Object.assign(m, inicial()); });
@@ -130,5 +168,102 @@ describe("enviar", () => {
     expect((await consultarEnvio(ana, p.id)).estado).toBe("failed");
     await expect(enviar(ana, { id: p.id, signedXdr: "h1" })).rejects.toThrow("no salió");
     expect(m.enviadas).toBe(0);
+  });
+});
+
+describe("confirmación desde el lector de la red", () => {
+  it("confirma un envío pendiente y avisa a quien recibe una sola vez", async () => {
+    const p = await prepararEnvio(ana, datos);
+    const fila = m.filas.find((f) => f.id === p.id)!;
+    const [a, b] = await Promise.all([confirmarDesdeRed(fila as never), confirmarDesdeRed(fila as never)]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+    expect(fila.status).toBe("confirmed");
+    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana" })]]);
+    expect(m.eventos).toEqual([expect.objectContaining({ tipo: "envio_confirmado", clave: `envio:${p.id}` })]);
+  });
+
+  it("si la app ya lo confirmó, el lector no vuelve a avisar", async () => {
+    const p = await prepararEnvio(ana, datos);
+    await enviar(ana, { id: p.id, signedXdr: p.hash! });
+    expect(await confirmarDesdeRed(m.filas.find((f) => f.id === p.id) as never)).toBe(false);
+    expect(m.avisos).toHaveLength(1);
+  });
+});
+
+describe("cuenta clásica hacia una cuenta con passkey", () => {
+  it("explica que hace falta la cuenta nueva en lugar de armar un pago imposible", async () => {
+    await expect(prepararEnvio(ana, { ...datos, handle: "rosa" })).rejects.toThrow(/cuenta nueva/);
+    expect(m.filas).toHaveLength(0);
+  });
+});
+
+describe("envíos desde una cuenta con passkey", () => {
+  const asercion = (challenge = DESAFIO, origin = "http://localhost:3000") => ({
+    authenticatorData: Buffer.from("datos"),
+    clientDataJSON: Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin })),
+    signature: Buffer.from("firma"),
+  });
+  beforeEach(() => { m.kind = "contrato"; });
+
+  it("prepara la autorización y pide la firma de la passkey, sin transacción para firmar", async () => {
+    const p = await prepararEnvio(ana, datos);
+    expect(p.xdr).toBeUndefined();
+    expect(p.passkey).toEqual({ desafio: DESAFIO, credencialId: "Y3JlZGVuY2lhbA", rpId: "localhost" });
+    expect(p.hash).toBeUndefined();
+    expect(m.filas[0]).toMatchObject({ func_xdr: "F", auth_xdr: "A", auth_expiration_ledger: 100 });
+  });
+
+  it("repetir la preparación devuelve el mismo envío y el mismo desafío", async () => {
+    const a = await prepararEnvio(ana, datos);
+    const b = await prepararEnvio(ana, datos);
+    expect(b.id).toBe(a.id);
+    expect(b.passkey?.desafio).toBe(a.passkey?.desafio);
+    expect(m.filas).toHaveLength(1);
+  });
+
+  it("envía con la firma y confirma, guardando el hash antes de enviar", async () => {
+    const p = await prepararEnvio(ana, datos);
+    const r = await enviarConPasskey(ana, p.id, asercion());
+    expect(r.estado).toBe("confirmed");
+    expect(m.filas[0].tx_hash).toMatch(/^hp/);
+    expect(m.avisos).toHaveLength(1);
+  });
+
+  it("rechaza la firma de otro desafío o desde otro sitio sin enviar nada", async () => {
+    const p = await prepararEnvio(ana, datos);
+    await expect(enviarConPasskey(ana, p.id, asercion("otro-desafio-12345678"))).rejects.toThrow(/no corresponde/);
+    await expect(enviarConPasskey(ana, p.id, asercion(DESAFIO, "https://malo.com"))).rejects.toThrow(/no permitido/);
+    expect(m.enviadas).toBe(0);
+  });
+
+  it("si la red rechaza la firma y nunca salió, lo dice sin marcarlo fallido", async () => {
+    const p = await prepararEnvio(ana, datos);
+    m.firmaValida = false;
+    await expect(enviarConPasskey(ana, p.id, asercion())).rejects.toThrow(/validar tu firma/);
+    expect(m.filas[0].status).toBe("pending");
+  });
+
+  it("puede enviar a otra cuenta con passkey", async () => {
+    const p = await prepararEnvio(ana, { ...datos, handle: "rosa" });
+    expect(p.passkey?.desafio).toBe(DESAFIO);
+  });
+
+  it("no acepta la confirmación de una cuenta clásica", async () => {
+    const p = await prepararEnvio(ana, datos);
+    await expect(enviar(ana, { id: p.id, signedXdr: "x" })).rejects.toThrow(/passkey/);
+  });
+
+  it("al consultar: con la salida vista queda confirmado con su hash", async () => {
+    const p = await prepararEnvio(ana, datos);
+    m.salida = { tx_hash: "hash-del-lector" };
+    const r = await consultarEnvio(ana, p.id);
+    expect(r).toMatchObject({ estado: "confirmed", hash: "hash-del-lector" });
+    expect(m.filas[0].tx_hash).toBe("hash-del-lector");
+  });
+
+  it("al consultar: con la firma vencida y sin salida, no salió", async () => {
+    m.vence = new Date(Date.now() - 1);
+    const p = await prepararEnvio(ana, datos);
+    expect((await consultarEnvio(ana, p.id)).estado).toBe("failed");
   });
 });
