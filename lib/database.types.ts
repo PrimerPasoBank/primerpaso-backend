@@ -19,6 +19,18 @@ export type Database = {
           { foreignKeyName: "transfers_recipient_id_fkey"; columns: ["recipient_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
+      chain_cursors: {
+        Row: { name: string; cursor: string | null; ledger: number | null; updated_at: string };
+        Insert: { name: string; cursor?: string | null; ledger?: number | null; updated_at?: string };
+        Update: { cursor?: string | null; ledger?: number | null; updated_at?: string };
+        Relationships: [];
+      };
+      eventos: {
+        Row: { id: number; tipo: string; modulo: string; clave: string; datos: Json; creado: string; procesado: string | null };
+        Insert: { tipo: string; modulo: string; clave: string; datos?: Json; creado?: string; procesado?: string | null };
+        Update: { procesado?: string | null };
+        Relationships: [];
+      };
       prepared_transactions: {
         Row: { tx_hash: string; profile_id: string; entity_id: string; method: string; expires_at: string; confirmed_at: string | null; result: Json | null; created_at: string };
         Insert: { tx_hash: string; profile_id: string; entity_id: string; method: string; expires_at: string; confirmed_at?: string | null; result?: Json | null; created_at?: string };
