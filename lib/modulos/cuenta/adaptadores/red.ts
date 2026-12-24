@@ -2,7 +2,7 @@
 // enviarlo ya firmado. Quien paga la comisión es el desplegador (testnet);
 // con Channels, la paga el servicio y esta parte no cambia.
 import "server-only";
-import { Account, Address, Keypair, nativeToScVal, Operation, rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, authorizeEntry, Keypair, nativeToScVal, Operation, rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, USDC_CONTRACT_ID, conReintentos, rpcServer } from "@/lib/cadena/stellar";
 import { remitente, type ResultadoEnvio } from "@/lib/cadena/remitente";
 import { configCuenta, desplegador } from "../config";
@@ -108,4 +108,73 @@ export async function enviarFirmado(
 /** El desafío de un envío ya preparado (es siempre el mismo). */
 export function desafioDe(p: { auth: string; vence: number }): string {
   return base64url(resumenParaFirmar(xdr.SorobanAuthorizationEntry.fromXDR(Buffer.from(p.auth, "base64")), p.vence, NETWORK_PASSPHRASE));
+}
+
+export type InvocacionPreparada = {
+  func: string;
+  /** Todas las autorizaciones; la de la cuenta va sin firmar. */
+  auth: string[];
+  /** Cuál de ellas firma la passkey. */
+  indice: number;
+  vence: number;
+  desafio: string;
+};
+
+/**
+ * Prepara una llamada a un contrato que debe autorizar la cuenta con passkey
+ * (préstamo, pago de cuota, rescate…). Las autorizaciones de las llaves del
+ * servidor (por ejemplo, el operador) se firman aquí mismo.
+ */
+export async function prepararInvocacion(
+  cuenta: string,
+  contrato: string,
+  metodo: string,
+  args: xdr.ScVal[],
+  firmantesServidor: Keypair[] = [],
+): Promise<InvocacionPreparada> {
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(
+    new xdr.InvokeContractArgs({ contractAddress: Address.fromString(contrato).toScAddress(), functionName: metodo, args }),
+  );
+  const { sim } = await simularYFirmar(desplegador(), Operation.invokeHostFunction({ func, auth: [] }));
+  const vence = sim.latestLedger + LEDGERS_PARA_FIRMAR;
+  const servidor = new Map(firmantesServidor.map((k) => [k.publicKey(), k]));
+  let indice = -1;
+  const auth = await Promise.all(
+    (sim.result?.auth ?? []).map(async (a, i) => {
+      const quien = cuentaDe(a);
+      if (quien === cuenta) {
+        if (indice >= 0) throw new Error("La operación pide más de una firma de la cuenta.");
+        indice = i;
+        return a;
+      }
+      const kp = servidor.get(quien);
+      if (!kp) throw new Error(`La operación pide una firma inesperada (${quien}).`);
+      return authorizeEntry(a, kp, vence, NETWORK_PASSPHRASE);
+    }),
+  );
+  if (indice < 0) throw new Error("La operación no necesita la firma de la cuenta.");
+  return {
+    func: aB64(func),
+    auth: auth.map(aB64),
+    indice,
+    vence,
+    desafio: base64url(resumenParaFirmar(auth[indice], vence, NETWORK_PASSPHRASE)),
+  };
+}
+
+/** Pone la firma de la passkey en su autorización y envía la llamada. */
+export async function enviarInvocacion(
+  p: Omit<InvocacionPreparada, "desafio">,
+  llave: { clave: Uint8Array; credencial: Uint8Array },
+  asercion: Asercion,
+): Promise<ResultadoEnvio> {
+  const { verificador } = configCuenta();
+  const func = xdr.HostFunction.fromXDR(Buffer.from(p.func, "base64"));
+  const auth = p.auth.map((a) => xdr.SorobanAuthorizationEntry.fromXDR(Buffer.from(a, "base64")));
+  auth[p.indice] = autorizacionFirmada(auth[p.indice], p.vence, { verificador, ...llave }, asercion);
+  const pagador = desplegador();
+  const { sim, tx } = await simularYFirmar(pagador, Operation.invokeHostFunction({ func, auth }));
+  const lista = rpc.assembleTransaction(tx, sim).build();
+  lista.sign(pagador);
+  return remitente().enviar(lista);
 }
