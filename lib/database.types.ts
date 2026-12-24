@@ -11,9 +11,9 @@ export type Database = {
         Relationships: [];
       };
       transfers: {
-        Row: { id: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops: number; note: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status: string; confirmed_at: string | null; created_at: string; payment_request_id: string | null };
-        Insert: { id?: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops?: number; note?: string | null; client_key: string; tx_hash: string; unsigned_xdr: string; expires_at: string; status?: string; confirmed_at?: string | null; created_at?: string; payment_request_id?: string | null };
-        Update: { status?: string; confirmed_at?: string | null };
+        Row: { id: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops: number; note: string | null; client_key: string; tx_hash: string | null; unsigned_xdr: string | null; func_xdr: string | null; auth_xdr: string | null; auth_nonce: string | null; auth_expiration_ledger: number | null; expires_at: string; status: string; confirmed_at: string | null; created_at: string; payment_request_id: string | null };
+        Insert: { id?: string; sender_id: string; recipient_id: string; sender_address: string; recipient_address: string; amount_stroops: number; fee_stroops?: number; note?: string | null; client_key: string; tx_hash?: string | null; unsigned_xdr?: string | null; func_xdr?: string | null; auth_xdr?: string | null; auth_nonce?: string | null; auth_expiration_ledger?: number | null; expires_at: string; status?: string; confirmed_at?: string | null; created_at?: string; payment_request_id?: string | null };
+        Update: { status?: string; confirmed_at?: string | null; tx_hash?: string };
         Relationships: [
           { foreignKeyName: "transfers_sender_id_fkey"; columns: ["sender_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
           { foreignKeyName: "transfers_recipient_id_fkey"; columns: ["recipient_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },

@@ -28,7 +28,7 @@ function base(over: Partial<Deps> = {}) {
     leerRed: async () => ({ eventos: [ev("1", "GANA", "GCARLOS"), ev("2", "GEXTERNA", "GANA")], cursor: "c1", hasta: 99, alDia: true }),
     cuentas: async () => new Map([["GANA", "ana"], ["GCARLOS", "carlos"]]),
     guardarMovimientos: async (f) => { estado.movimientos.push(...f); },
-    pendientesPorHash: async (hashes) => estado.envios.filter((e) => hashes.includes(e.tx_hash) && e.status === "pending"),
+    pendientesPorHash: async (hashes) => estado.envios.filter((e) => e.tx_hash !== null && hashes.includes(e.tx_hash) && e.status === "pending"),
     confirmar: async (e) => { const antes = e.status; e.status = "confirmed"; return antes === "pending"; },
     registrarEventos: async (e) => { estado.eventos.push(...e); },
     guardarCursor: async (previo, nuevo) => {

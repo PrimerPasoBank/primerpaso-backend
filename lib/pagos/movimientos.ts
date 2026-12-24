@@ -130,7 +130,7 @@ async function contexto(userId: string, hashes: string[]): Promise<Contexto> {
   const nombre = (persona: { full_name: string | null; handle: string | null } | null) =>
     persona ? persona.full_name?.trim() || `@${persona.handle}` : "Otra persona";
   return {
-    envios: new Map(t.data.map((x) => [x.tx_hash, { nombre: nombre(x.sender_id === userId ? x.para : x.de), nota: x.note }])),
+    envios: new Map(t.data.flatMap((x) => (x.tx_hash ? [[x.tx_hash, { nombre: nombre(x.sender_id === userId ? x.para : x.de), nota: x.note }] as const] : []))),
     aperturas: new Set(l.data.map((x) => x.opened_tx_hash!)),
     cuotas: new Set(p.data.map((x) => x.tx_hash)),
     garantias: new Map(g.data.map((x) => [x.tx_hash, x.type])),
