@@ -22,7 +22,7 @@ vi.mock("@/lib/comun/api", () => ({
   notificar: async (...a: unknown[]) => { m.avisos.push(a); },
 }));
 vi.mock("@/lib/comun/eventos", () => ({ registrarEventos: async (e: unknown[]) => { m.eventos.push(...e); } }));
-vi.mock("@/lib/cadena/stellar", () => ({ enviarYEsperar: async () => { m.enviadas++; return { ok: m.aceptada }; } }));
+vi.mock("@/lib/cadena/remitente", () => ({ remitente: () => ({ enviar: async () => { m.enviadas++; return { ok: m.aceptada }; } }) }));
 vi.mock("@/lib/cadena/pagos", () => ({
   saldoUsdcConfirmado: async (a: string) => (a === "GANA" ? m.saldo : m.destinoActivo ? 0n : null),
   construirPagoUsdc: async () => ({ xdr: `xdr${++m.n}`, hash: `h${m.n}`, vence: new Date() }),

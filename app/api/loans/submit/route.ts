@@ -4,7 +4,7 @@ import { exigirCliente, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/a
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { solicitudParaActuar } from "@/lib/creditos/prestamos";
 import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { enviarYEsperar } from "@/lib/cadena/stellar";
+import { remitente } from "@/lib/cadena/remitente";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { exigirPreparada, confirmarPreparada } from "@/lib/cadena/transacciones";
 
@@ -19,7 +19,7 @@ export const POST = manejar(async (req: Request) => {
   const preparada = await exigirPreparada(hash, user.id, applicationId, metodo);
   if (preparada.confirmed_at) return Response.json({ ok: true, hash, link: linkTx(hash), ...(preparada.result as object) });
   const { app } = await solicitudParaActuar(applicationId, user);
-  const r = await enviarYEsperar(tx);
+  const r = await remitente().enviar(tx);
   if (!r.ok) throw new ErrorApi(`La transacción falló (${r.detail ?? "sin detalle"})`, 502);
 
   const id = r.returnValue !== undefined ? Number(r.returnValue as bigint) : null;

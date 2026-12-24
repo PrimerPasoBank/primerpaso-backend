@@ -2,7 +2,7 @@
 import { exigirCliente, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
 import { pagoSchema } from "@/lib/seguridad/validation";
 import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { enviarYEsperar } from "@/lib/cadena/stellar";
+import { remitente } from "@/lib/cadena/remitente";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { exigirPreparada, confirmarPreparada } from "@/lib/cadena/transacciones";
 
@@ -15,7 +15,7 @@ export const POST = manejar(async (req: Request) => {
   const hash = Buffer.from(tx.hash()).toString("hex");
   const preparada = await exigirPreparada(hash, user.id, String(parsed.data.loanId), "repay");
   if (preparada.confirmed_at) return Response.json({ ok: true, hash, link: linkTx(hash) });
-  const r = await enviarYEsperar(tx);
+  const r = await remitente().enviar(tx);
   if (!r.ok) throw new ErrorApi(`El pago falló (${r.detail ?? "sin detalle"})`, 502);
   await confirmarPreparada(hash, {});
 

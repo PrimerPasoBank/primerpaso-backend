@@ -7,7 +7,7 @@ import "server-only";
 import { auditar, ErrorApi, linkTx, notificar } from "@/lib/comun/api";
 import { registrarEventos } from "@/lib/comun/eventos";
 import { construirPagoUsdc, estadoEnRed, hashDe, saldoUsdcConfirmado, validarPago } from "@/lib/cadena/pagos";
-import { enviarYEsperar } from "@/lib/cadena/stellar";
+import { remitente } from "@/lib/cadena/remitente";
 import { comision } from "@/lib/negocio/tarifas";
 import { buscarPorHandle, cerrar, crear, perfilDe, porClave, porId, type Envio, type Persona } from "@/lib/pagos/repositorio";
 import type { Usuario } from "@/lib/seguridad/auth";
@@ -129,7 +129,7 @@ export async function enviar(user: Usuario, { id, signedXdr }: { id: string; sig
   const tx = await validarPago(signedXdr, { origen: e.sender_address, destino: e.recipient_address, stroops: BigInt(e.amount_stroops) });
   if (hashDe(tx) !== e.tx_hash) throw new ErrorApi("La transacción no corresponde a este envío", 403);
 
-  const r = await enviarYEsperar(tx);
+  const r = await remitente().enviar(tx);
   // Un rechazo puede ser por repetida: lo que vale es lo que quedó en la red.
   return r.ok ? confirmar(user, e) : resolver(user, e);
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { auditar, ErrorApi, exigirCliente, linkTx, manejar } from "@/lib/comun/api";
 import { LOAN_ID, validarXdr } from "@/lib/cadena/soroban";
-import { enviarYEsperar } from "@/lib/cadena/stellar";
+import { remitente } from "@/lib/cadena/remitente";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { confirmarPreparada, exigirPreparada } from "@/lib/cadena/transacciones";
 
@@ -30,7 +30,7 @@ export const POST = manejar(async (req: Request) => {
   if (!claim || claim.status !== "pending") throw new ErrorApi("Este reclamo ya no está pendiente", 409);
   if (claim.depositor_address !== user.wallet) throw new ErrorApi("Solo quien depositó la garantía puede rescatarla", 403);
 
-  const result = await enviarYEsperar(tx);
+  const result = await remitente().enviar(tx);
   if (!result.ok) throw new ErrorApi(`El rescate falló (${result.detail ?? "sin detalle"})`, 502);
   await confirmarPreparada(hash, {});
   await auditar(user.id, "yield_claim_submitted", "yield_claim", claimId, { tx_hash: result.hash });
