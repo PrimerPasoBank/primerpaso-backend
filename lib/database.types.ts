@@ -20,6 +20,45 @@ export type Database = {
           { foreignKeyName: "transfers_payment_request_id_fkey"; columns: ["payment_request_id"]; isOneToOne: false; referencedRelation: "payment_requests"; referencedColumns: ["id"] },
         ];
       };
+      passkey_challenges: {
+        Row: {
+          challenge: string;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          profile_id: string;
+          purpose: "crear_cuenta" | "firmar_envio" | "agregar_llave";
+          reference: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          challenge: string;
+          created_at?: string;
+          expires_at: string;
+          id?: string;
+          profile_id: string;
+          purpose: "crear_cuenta" | "firmar_envio" | "agregar_llave";
+          reference?: string | null;
+        };
+        Update: {
+          challenge?: string;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          profile_id?: string;
+          purpose?: "crear_cuenta" | "firmar_envio" | "agregar_llave";
+          reference?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "passkey_challenges_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payment_requests: {
         Row: { id: string; code: string; collector_id: string; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string };
         Insert: { id?: string; code: string; collector_id: string; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string };
@@ -1073,29 +1112,38 @@ export type Database = {
         Row: {
           address: string;
           created_at: string;
+          credential_id: string | null;
           id: string;
           is_primary: boolean;
+          kind: "clasica" | "contrato";
           movements_cursor: string | null;
           profile_id: string;
+          public_key: string | null;
           sep10_verified_at: string | null;
         };
         ComputedFields: never;
         Insert: {
           address: string;
           created_at?: string;
+          credential_id?: string | null;
           id?: string;
           is_primary?: boolean;
+          kind?: "clasica" | "contrato";
           movements_cursor?: string | null;
           profile_id: string;
+          public_key?: string | null;
           sep10_verified_at?: string | null;
         };
         Update: {
           address?: string;
           created_at?: string;
+          credential_id?: string | null;
           id?: string;
           is_primary?: boolean;
+          kind?: "clasica" | "contrato";
           movements_cursor?: string | null;
           profile_id?: string;
+          public_key?: string | null;
           sep10_verified_at?: string | null;
         };
         Relationships: [
