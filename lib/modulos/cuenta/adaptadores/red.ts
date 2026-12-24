@@ -82,11 +82,16 @@ export function nonceDe(p: Pick<EnvioPreparado, "auth">): string {
   return String(credencialesDe(xdr.SorobanAuthorizationEntry.fromXDR(Buffer.from(p.auth, "base64"))).nonce);
 }
 
-/** Pone la firma de la passkey sobre la copia del servidor y lo envía. */
+/**
+ * Pone la firma de la passkey sobre la copia del servidor y lo envía. La
+ * simulación comprueba la firma antes de pagar comisión. `antesDeEnviar`
+ * recibe el hash para guardarlo antes de que la transacción salga.
+ */
 export async function enviarFirmado(
   p: EnvioPreparado,
   llave: { clave: Uint8Array; credencial: Uint8Array },
   asercion: Asercion,
+  antesDeEnviar?: (hash: string) => Promise<void>,
 ): Promise<ResultadoEnvio> {
   const { verificador } = configCuenta();
   const func = xdr.HostFunction.fromXDR(Buffer.from(p.func, "base64"));
@@ -96,5 +101,11 @@ export async function enviarFirmado(
   const { sim, tx } = await simularYFirmar(pagador, Operation.invokeHostFunction({ func, auth: [firmada] }));
   const lista = rpc.assembleTransaction(tx, sim).build();
   lista.sign(pagador);
+  await antesDeEnviar?.(Buffer.from(lista.hash()).toString("hex"));
   return remitente().enviar(lista);
+}
+
+/** El desafío de un envío ya preparado (es siempre el mismo). */
+export function desafioDe(p: { auth: string; vence: number }): string {
+  return base64url(resumenParaFirmar(xdr.SorobanAuthorizationEntry.fromXDR(Buffer.from(p.auth, "base64")), p.vence, NETWORK_PASSPHRASE));
 }
