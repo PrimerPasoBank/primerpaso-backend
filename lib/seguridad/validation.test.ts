@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   cobroSchema,
+  familiaSchema,
+  invitarFamiliaSchema,
   loginSchema,
   pagoCobroSchema,
   pagoSchema,
   parametrosSchema,
+  pedidoSchema,
   registroSchema,
   solicitudSchema,
   verificarCodigoSchema,
@@ -85,5 +88,23 @@ describe("cobros", () => {
   it("pagar un cobro exige la clave del pago", () => {
     expect(pagoCobroSchema.safeParse({}).success).toBe(false);
     expect(pagoCobroSchema.parse({ clave: "8f9a2c34-1b6d-4e2a-9c3f-0a1b2c3d4e5f" }).monto).toBeNull();
+  });
+
+  it("familia: nombre de hasta 40 y @usuario con o sin arroba", () => {
+    expect(familiaSchema.parse({ nombre: "  Rojas " }).nombre).toBe("Rojas");
+    expect(familiaSchema.safeParse({ nombre: "x".repeat(41) }).success).toBe(false);
+    expect(invitarFamiliaSchema.parse({ handle: "@Carlos" }).handle).toBe("carlos");
+    expect(invitarFamiliaSchema.safeParse({ handle: "a b" }).success).toBe(false);
+  });
+
+  it("pedir dinero exige monto y concepto", () => {
+    expect(pedidoSchema.parse({ handle: "ana", monto: "50", concepto: " Pasaje " })).toEqual({
+      handle: "ana",
+      monto: 500_000_000n,
+      concepto: "Pasaje",
+    });
+    expect(pedidoSchema.safeParse({ handle: "ana", concepto: "Pasaje" }).success).toBe(false);
+    expect(pedidoSchema.safeParse({ handle: "ana", monto: "0", concepto: "Pasaje" }).success).toBe(false);
+    expect(pedidoSchema.safeParse({ handle: "ana", monto: "5", concepto: "" }).success).toBe(false);
   });
 });
