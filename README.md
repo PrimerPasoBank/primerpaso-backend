@@ -55,6 +55,7 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
 - [Lector único de la red](docs/lector.md)
 - [API de cobros](docs/api-cobros.md)
+- [API de familia: grupo y pedidos de dinero](docs/api-familia.md)
 - [API del equipo: clientes, métricas y operación](docs/api-admin.md)
 - [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
 - [Diseño de la E3b: cuenta con passkey](docs/diseno/e3b-cuenta-passkey.md) (borrador)
