@@ -1,0 +1,65 @@
+// Reglas de la familia, sin red ni base.
+
+export type Rol = "owner" | "member";
+export type EstadoMiembro = "invited" | "active";
+export type Miembro = { profile_id: string; role: Rol | string; status: EstadoMiembro | string; joined_at: string | null; created_at: string };
+
+/** Personas por familia, contando al dueño (el plan Familia es "hasta 5"). */
+export const MAXIMO_MIEMBROS = 5;
+/** Pedidos de dinero abiertos que una persona puede tener a la vez. */
+export const MAXIMO_PEDIDOS = 10;
+
+export const activos = (m: Miembro[]) => m.filter((x) => x.status === "active");
+export const invitados = (m: Miembro[]) => m.filter((x) => x.status === "invited");
+
+/** Nombre de la familia: sin espacios de más, entre 1 y 40 caracteres. */
+export function nombreDeFamilia(texto: string): string | null {
+  const n = texto.trim().replace(/\s+/g, " ");
+  return n.length >= 1 && n.length <= 40 ? n : null;
+}
+
+/**
+ * Motivo por el que no se puede invitar a esa persona, o null. Las
+ * invitaciones pendientes cuentan: no se invita a más de los que caben.
+ */
+export function motivoParaNoInvitar(miembros: Miembro[], quien: string, invitado: string): string | null {
+  const yo = miembros.find((m) => m.profile_id === quien && m.status === "active");
+  if (!yo) return "No estás en esta familia";
+  if (yo.role !== "owner") return "Solo quien administra la familia puede invitar";
+  if (invitado === quien) return "Ya estás en tu familia";
+  const ya = miembros.find((m) => m.profile_id === invitado);
+  if (ya) return ya.status === "active" ? "Esa persona ya está en tu familia" : "Ya invitaste a esa persona";
+  if (miembros.length >= MAXIMO_MIEMBROS) return `Una familia tiene hasta ${MAXIMO_MIEMBROS} personas`;
+  return null;
+}
+
+/** Motivo por el que no se puede quitar a esa persona (o cancelar su invitación). */
+export function motivoParaNoQuitar(miembros: Miembro[], quien: string, quitado: string): string | null {
+  const yo = miembros.find((m) => m.profile_id === quien && m.status === "active");
+  if (!yo || yo.role !== "owner") return "Solo quien administra la familia puede quitar a alguien";
+  if (quitado === quien) return "Para irte, usa Salir de la familia";
+  if (!miembros.some((m) => m.profile_id === quitado)) return "Esa persona no está en tu familia";
+  return null;
+}
+
+/** Solo se pide dinero a un miembro activo de la propia familia, no a uno mismo. */
+export function motivoParaNoPedir(miembros: Miembro[], quien: string, pagador: string): string | null {
+  if (!miembros.some((m) => m.profile_id === quien && m.status === "active")) return "Crea tu familia para pedir dinero";
+  if (pagador === quien) return "No puedes pedirte dinero a ti";
+  if (!miembros.some((m) => m.profile_id === pagador && m.status === "active")) return "Solo puedes pedir dinero a alguien de tu familia";
+  return null;
+}
+
+/** Mensaje para cada respuesta de aceptar_familia. */
+export function motivoAlAceptar(resultado: string): string | null {
+  switch (resultado) {
+    case "ok":
+      return null;
+    case "ya_en_otra":
+      return "Ya estás en una familia. Sal de ella para unirte a otra";
+    case "llena":
+      return `Esa familia ya tiene ${MAXIMO_MIEMBROS} personas`;
+    default:
+      return "Esta invitación ya no existe";
+  }
+}
