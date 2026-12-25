@@ -1036,6 +1036,9 @@ export type Database = {
         Row: {
           created_at: string;
           document_hash: string | null;
+          frozen_at: string | null;
+          frozen_by: string | null;
+          frozen_reason: string | null;
           full_name: string | null;
           handle: string | null;
           id: string;
@@ -1047,6 +1050,9 @@ export type Database = {
         Insert: {
           created_at?: string;
           document_hash?: string | null;
+          frozen_at?: string | null;
+          frozen_by?: string | null;
+          frozen_reason?: string | null;
           full_name?: string | null;
           handle?: string | null;
           id: string;
@@ -1057,6 +1063,9 @@ export type Database = {
         Update: {
           created_at?: string;
           document_hash?: string | null;
+          frozen_at?: string | null;
+          frozen_by?: string | null;
+          frozen_reason?: string | null;
           full_name?: string | null;
           handle?: string | null;
           id?: string;
@@ -1176,6 +1185,19 @@ export type Database = {
       };
     };
     Functions: {
+      buscar_clientes: {
+        Args: { p_por: string; p_valor: string; p_limite?: number };
+        Returns: {
+          id: string;
+          full_name: string | null;
+          handle: string | null;
+          email: string | null;
+          role: Database["public"]["Enums"]["user_role"];
+          created_at: string;
+          frozen_at: string | null;
+          wallet: string | null;
+        }[];
+      };
       auth_rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
