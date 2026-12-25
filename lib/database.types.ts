@@ -1185,6 +1185,14 @@ export type Database = {
       };
     };
     Functions: {
+      metricas_por_dia: {
+        Args: { p_desde: string };
+        Returns: { dia: string; envios: number; volumen_stroops: number; cobros_creados: number; cobros_pagados: number; altas: number }[];
+      };
+      metricas_clientes: {
+        Args: Record<PropertyKey, never>;
+        Returns: { clientes: number; con_usuario: number; con_passkey: number; congeladas: number }[];
+      };
       buscar_clientes: {
         Args: { p_por: string; p_valor: string; p_limite?: number };
         Returns: {
