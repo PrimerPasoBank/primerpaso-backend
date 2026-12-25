@@ -1,7 +1,7 @@
 // Envía el rescate firmado por el depositante y sincroniza su evento on-chain.
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { auditar, ErrorApi, exigirCliente, linkTx, manejar } from "@/lib/comun/api";
+import { auditar, ErrorApi, exigirClienteActivo, linkTx, manejar } from "@/lib/comun/api";
 import { LOAN_ID } from "@/lib/cadena/soroban";
 import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
@@ -10,7 +10,7 @@ import { confirmarPreparada } from "@/lib/cadena/transacciones";
 const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
   const body = await req.json().catch(() => ({}));
   const parsed = schema.safeParse(body);

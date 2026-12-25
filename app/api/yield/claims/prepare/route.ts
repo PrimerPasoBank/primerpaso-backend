@@ -1,14 +1,14 @@
 // Prepara el rescate de una garantía pendiente para que la firme su depositante.
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
+import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { arg, leerReclamoRendimiento, LOAN_ID } from "@/lib/cadena/soroban";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 
 const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) throw new ErrorApi("El identificador del reclamo no es válido");

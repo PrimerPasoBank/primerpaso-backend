@@ -40,6 +40,15 @@ describe("/api/cobros", () => {
     expect(app.crearCobro).not.toHaveBeenCalled();
   });
 
+  it("una cuenta congelada no crea cobros, pero sigue viendo los suyos", async () => {
+    sesion.mockResolvedValue({ ...ana, congelada: true });
+    const res = await cobros.POST(post({ concepto: "Almuerzo" }));
+    expect(res.status).toBe(423);
+    expect((await res.json()).codigo).toBe("CUENTA_CONGELADA");
+    expect(app.crearCobro).not.toHaveBeenCalled();
+    expect((await cobros.GET()).status).toBe(200);
+  });
+
   it("crea con el monto en stroops y explica un dato inválido", async () => {
     const res = await cobros.POST(post({ concepto: "Almuerzo", monto: "25", dias: 3 }));
     expect(res.status).toBe(201);

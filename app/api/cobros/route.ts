@@ -1,5 +1,5 @@
 // Cobros propios: listar (GET) y crear uno nuevo (POST).
-import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
+import { ErrorApi, exigirCliente, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { crearCobro, misCobros } from "@/lib/modulos/cobros/aplicacion/cobros";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { cobroSchema } from "@/lib/seguridad/validation";
@@ -10,7 +10,7 @@ export const GET = manejar(async () => {
 });
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   const limite = await limitarAuth(req, "cobros", user.email);
   if (limite) return limite;
   const parsed = cobroSchema.safeParse(await req.json().catch(() => ({})));

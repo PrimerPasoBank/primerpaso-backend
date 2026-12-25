@@ -3,7 +3,7 @@
 //  step "open":    el estudiante firma la apertura; el operator de
 //                  PrimerPaso co-firma en el servidor (la solicitud ya fue
 //                  aprobada por un operador). La treasury desembolsa monto − 1%.
-import { exigirCliente, manejar, ErrorApi, periodoSegundos } from "@/lib/comun/api";
+import { exigirClienteActivo, manejar, ErrorApi, periodoSegundos } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { exigirIdentidad, solicitudParaActuar, posicionDeSolicitud } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aStroops, arg, leerPosicion, operatorKeypair } from "@/lib/cadena/soroban";
@@ -11,7 +11,7 @@ import { tieneTrustlineUsdc, balanceUsdc } from "@/lib/cadena/stellar";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   const parsed = pasoPrestamoSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) throw new ErrorApi("Datos inválidos");
   const { applicationId, step } = parsed.data;

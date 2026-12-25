@@ -1,11 +1,11 @@
 // Prepara un envío de USDC para que lo firme quien envía.
-import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
+import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { prepararEnvio } from "@/lib/pagos/transferencias";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { envioSchema } from "@/lib/seguridad/validation";
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   // Cada preparación consulta la red y guarda un envío: no se puede repetir sin límite.
   const limite = await limitarAuth(req, "pagos", user.email);
   if (limite) return limite;
