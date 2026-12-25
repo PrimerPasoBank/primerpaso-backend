@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Usuario } from "@/lib/seguridad/auth";
+import type { Cobro } from "@/lib/modulos/cobros/dominio/cobro";
+
+const AHORA = new Date("2026-12-01T12:00:00Z");
+const inicial = () => ({
+  cobros: [] as Cobro[],
+  avisos: [] as [string, string, unknown][],
+  miembros: ["ana", "carlos"],
+});
+const m = inicial();
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/comun/api", () => ({
+  ErrorApi: class extends Error {},
+  notificar: async (id: string, tipo: string, datos: unknown) => {
+    m.avisos.push([id, tipo, datos]);
+  },
+}));
+vi.mock("@/lib/pagos/repositorio", () => ({
+  buscarPorHandle: async (h: string) => (h === "nadie" ? null : { id: h, handle: h, nombre: h, wallet: `C${h}` }),
+}));
+vi.mock("@/lib/modulos/cobros/adaptadores/repositorio", () => ({
+  insertar: async (f: Cobro) => {
+    const c = { ...f, id: `c${m.cobros.length + 1}`, status: "open", transfer_id: null, paid_at: null, created_at: AHORA.toISOString() } as Cobro;
+    m.cobros.push(c);
+    return c;
+  },
+  porCodigo: async (code: string) => m.cobros.find((c) => c.code === code) ?? null,
+}));
+vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
+  familiaDe: async (id: string) => (m.miembros.includes(id) ? { id: "f1", nombre: "Rojas", creada: "" } : null),
+  miembrosDe: async () =>
+    m.miembros.map((id) => ({ profile_id: id, role: id === "ana" ? "owner" : "member", status: "active", joined_at: "", created_at: "" })),
+  pedidosAbiertos: async (id: string) => m.cobros.filter((c) => c.collector_id === id && c.status === "open").length,
+  pedidosPara: async (id: string) => m.cobros.filter((c) => c.payer_id === id),
+  pedidosDe: async (id: string) => m.cobros.filter((c) => c.collector_id === id),
+  perfiles: async (ids: string[]) => new Map(ids.map((id) => [id, { id, nombre: id.toUpperCase(), handle: id }])),
+  rechazar: async (id: string, pagador: string) => {
+    const c = m.cobros.find((x) => x.id === id && x.payer_id === pagador && x.status === "open");
+    if (c) c.status = "declined";
+    return Boolean(c);
+  },
+}));
+
+const { misPedidos, pedirDinero, rechazarPedido } = await import("@/lib/modulos/familia/aplicacion/pedidos");
+const u = (id: string) => ({ id, handle: id, fullName: id, wallet: `C${id}` }) as Usuario;
+const [ana, carlos, luis] = ["ana", "carlos", "luis"].map(u);
+const pasaje = { handle: "ana", stroops: 500_000_000n, concepto: "Pasaje a Cochabamba" };
+beforeEach(() => {
+  Object.assign(m, inicial());
+});
+
+describe("pedir dinero", () => {
+  it("crea un cobro dirigido con monto y avisa a quien debe pagar", async () => {
+    const p = await pedirDinero(carlos, pasaje, AHORA);
+    expect(p).toMatchObject({ concepto: "Pasaje a Cochabamba", stroops: "500000000", estado: "abierto", de: { handle: "carlos" }, para: { handle: "ana" } });
+    expect(m.cobros[0]).toMatchObject({ collector_id: "carlos", payer_id: "ana", amount_stroops: 500_000_000 });
+    expect(m.avisos).toEqual([["ana", "money_requested", { codigo: p.codigo, stroops: "500000000", concepto: "Pasaje a Cochabamba", por: "carlos" }]]);
+  });
+
+  it("solo a alguien de la familia y con la cuenta activa", async () => {
+    await expect(pedirDinero(carlos, { ...pasaje, handle: "luis" }, AHORA)).rejects.toThrow(/alguien de tu familia/);
+    await expect(pedirDinero(luis, pasaje, AHORA)).rejects.toThrow("Crea tu familia para pedir dinero");
+    await expect(pedirDinero(carlos, { ...pasaje, handle: "nadie" }, AHORA)).rejects.toThrow("No encontramos ese usuario");
+    await expect(pedirDinero({ ...carlos, wallet: null } as Usuario, pasaje, AHORA)).rejects.toThrow(/Activa tu cuenta/);
+  });
+
+  it("no más de 10 pedidos abiertos a la vez", async () => {
+    for (let i = 0; i < 10; i++) await pedirDinero(carlos, pasaje, AHORA);
+    await expect(pedirDinero(carlos, pasaje, AHORA)).rejects.toThrow(/10 pedidos abiertos/);
+  });
+});
+
+describe("ver y rechazar", () => {
+  it("cada uno ve lo que recibió y lo que pidió", async () => {
+    await pedirDinero(carlos, pasaje, AHORA);
+    expect((await misPedidos(ana, AHORA)).recibidos).toHaveLength(1);
+    expect((await misPedidos(ana, AHORA)).enviados).toHaveLength(0);
+    expect((await misPedidos(carlos, AHORA)).enviados[0]).toMatchObject({ para: { nombre: "ANA" } });
+  });
+
+  it("solo quien debe pagar rechaza, una vez, y avisa a quien pidió", async () => {
+    const p = await pedirDinero(carlos, pasaje, AHORA);
+    m.avisos = [];
+    await expect(rechazarPedido(carlos, p.codigo)).rejects.toThrow("Este pedido no existe");
+    await rechazarPedido(ana, p.codigo);
+    expect((await misPedidos(ana, AHORA)).recibidos[0].estado).toBe("rechazado");
+    expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana" }]]);
+    await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya no está abierto");
+  });
+});

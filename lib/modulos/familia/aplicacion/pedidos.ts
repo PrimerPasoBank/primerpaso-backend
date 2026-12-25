@@ -1,0 +1,94 @@
+// Pedir dinero a alguien de la familia: es un cobro con destinatario. Se paga
+// con el mismo flujo del cobro (/api/cobros/[codigo]/preparar) y solo lo paga
+// o lo rechaza la persona a quien se le pidió.
+import "server-only";
+import { ErrorApi, notificar } from "@/lib/comun/api";
+import { buscarPorHandle } from "@/lib/pagos/repositorio";
+import type { Usuario } from "@/lib/seguridad/auth";
+import { insertar, porCodigo } from "@/lib/modulos/cobros/adaptadores/repositorio";
+import { esCodigo, estadoVisible, generarCodigo, vencimiento, type Cobro, type EstadoVisible } from "@/lib/modulos/cobros/dominio/cobro";
+import {
+  familiaDe,
+  miembrosDe,
+  pedidosAbiertos,
+  pedidosDe,
+  pedidosPara,
+  perfiles,
+  rechazar,
+  type PerfilCorto,
+} from "@/lib/modulos/familia/adaptadores/repositorio";
+import { MAXIMO_PEDIDOS, motivoParaNoPedir } from "@/lib/modulos/familia/dominio/familia";
+
+export type Pedido = {
+  codigo: string;
+  concepto: string;
+  stroops: string;
+  estado: EstadoVisible;
+  vence: string;
+  creado: string;
+  /** Quien pidió el dinero. */
+  de: { nombre: string; handle: string | null };
+  /** A quien se le pidió. */
+  para: { nombre: string; handle: string | null };
+};
+export type MisPedidos = { recibidos: Pedido[]; enviados: Pedido[] };
+
+const corto = (p: PerfilCorto | undefined) => ({ nombre: p?.nombre ?? "Alguien", handle: p?.handle ?? null });
+
+function visible(c: Cobro, quien: Map<string, PerfilCorto>, ahora: Date): Pedido {
+  return {
+    codigo: c.code,
+    concepto: c.concept,
+    stroops: String(c.amount_stroops ?? 0),
+    estado: estadoVisible(c, ahora),
+    vence: c.expires_at,
+    creado: c.created_at,
+    de: corto(quien.get(c.collector_id)),
+    para: corto(c.payer_id ? quien.get(c.payer_id) : undefined),
+  };
+}
+
+export async function pedirDinero(
+  user: Usuario,
+  d: { handle: string; stroops: bigint; concepto: string; dias?: number },
+  ahora = new Date(),
+): Promise<Pedido> {
+  if (!user.handle) throw new ErrorApi("Elige tu usuario para pedir dinero", 409);
+  if (!user.wallet) throw new ErrorApi("Activa tu cuenta para pedir dinero", 409);
+  const familia = await familiaDe(user.id);
+  const pagador = await buscarPorHandle(d.handle);
+  if (!pagador) throw new ErrorApi("No encontramos ese usuario", 404);
+  const motivo = motivoParaNoPedir(familia ? await miembrosDe(familia.id) : [], user.id, pagador.id);
+  if (motivo) throw new ErrorApi(motivo, 409);
+  if ((await pedidosAbiertos(user.id, ahora)) >= MAXIMO_PEDIDOS) {
+    throw new ErrorApi(`Tienes ${MAXIMO_PEDIDOS} pedidos abiertos. Espera a que te respondan o cancela alguno`, 409);
+  }
+  for (let intento = 0; intento < 3; intento++) {
+    const c = await insertar({
+      code: generarCodigo(),
+      collector_id: user.id,
+      payer_id: pagador.id,
+      amount_stroops: Number(d.stroops),
+      concept: d.concepto,
+      expires_at: vencimiento(ahora, d.dias).toISOString(),
+    });
+    if (c) {
+      await notificar(pagador.id, "money_requested", { codigo: c.code, stroops: String(d.stroops), concepto: d.concepto, por: user.handle });
+      return visible(c, await perfiles([user.id, pagador.id]), ahora);
+    }
+  }
+  throw new ErrorApi("No pudimos crear el pedido. Intenta de nuevo", 503);
+}
+
+export async function misPedidos(user: Usuario, ahora = new Date()): Promise<MisPedidos> {
+  const [recibidos, enviados] = await Promise.all([pedidosPara(user.id), pedidosDe(user.id)]);
+  const quien = await perfiles([...recibidos, ...enviados].flatMap((c) => [c.collector_id, ...(c.payer_id ? [c.payer_id] : [])]));
+  return { recibidos: recibidos.map((c) => visible(c, quien, ahora)), enviados: enviados.map((c) => visible(c, quien, ahora)) };
+}
+
+export async function rechazarPedido(user: Usuario, codigo: string): Promise<void> {
+  const c = esCodigo(codigo) ? await porCodigo(codigo) : null;
+  if (!c || c.payer_id !== user.id) throw new ErrorApi("Este pedido no existe", 404);
+  if (!(await rechazar(c.id, user.id))) throw new ErrorApi("Este pedido ya no está abierto", 409);
+  await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, por: user.handle ?? null });
+}
