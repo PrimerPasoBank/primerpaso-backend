@@ -33,6 +33,8 @@ export type Usuario = {
   sesion: SesionAuth;
   /** Tiene un TOTP verificado en Supabase MFA. */
   mfaConfigurado: boolean;
+  /** El equipo congeló la cuenta: no puede sacar dinero ni tomar deuda nueva. */
+  congelada: boolean;
 };
 
 /**
@@ -57,7 +59,7 @@ export async function getSessionUser(): Promise<Usuario | null> {
 
   const db = supabaseAdmin();
   const [perfil, estudiante, kyc, wallet] = await Promise.all([
-    db.from("profiles").select("full_name, handle, role").eq("id", id).maybeSingle(),
+    db.from("profiles").select("full_name, handle, role, frozen_at").eq("id", id).maybeSingle(),
     db.from("student_profiles").select("*").eq("profile_id", id).maybeSingle(),
     db
       .from("kyc_submissions")
@@ -106,6 +108,7 @@ export async function getSessionUser(): Promise<Usuario | null> {
     wallet: wallet.data?.address ?? null,
     sesion: { aal: claims.aal ?? null, metodos: Array.isArray(claims.amr) ? (claims.amr as SesionAuth["metodos"]) : [] },
     mfaConfigurado,
+    congelada: Boolean(perfil.data?.frozen_at),
   };
 }
 

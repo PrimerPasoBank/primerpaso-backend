@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Supabase de mentira: getClaims valida en local; getUser es la consulta de red.
 const { auth, estado, consulta } = vi.hoisted(() => {
-  const estado = { rol: "personal", autorizacion: null as string | null };
+  const estado = { rol: "personal", autorizacion: null as string | null, congelada: null as string | null };
   const fila = (tabla: string) =>
-    tabla === "profiles" ? { full_name: "Ana Rojas", handle: "ana", role: estado.rol } : tabla === "wallets" ? { address: "GABC" } : null;
+    tabla === "profiles" ? { full_name: "Ana Rojas", handle: "ana", role: estado.rol, frozen_at: estado.congelada } : tabla === "wallets" ? { address: "GABC" } : null;
   return {
     estado,
     auth: { getClaims: vi.fn(), getUser: vi.fn() },
@@ -29,6 +29,7 @@ describe("getSessionUser", () => {
   beforeEach(() => {
     estado.rol = "personal";
     estado.autorizacion = null;
+    estado.congelada = null;
     auth.getClaims.mockReset().mockResolvedValue({ data: { claims }, error: null });
     auth.getUser.mockReset().mockResolvedValue({ data: { user: { id: "u1", factors: [] } }, error: null });
   });
@@ -38,6 +39,12 @@ describe("getSessionUser", () => {
     expect(u).toMatchObject({ id: "u1", email: "ana@x.co", handle: "ana", wallet: "GABC", esStaff: false });
     expect(u?.sesion).toEqual({ aal: "aal1", metodos: claims.amr });
     expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it("marca la cuenta congelada por el equipo", async () => {
+    expect((await getSessionUser())?.congelada).toBe(false);
+    estado.congelada = "2026-12-01T00:00:00Z";
+    expect((await getSessionUser())?.congelada).toBe(true);
   });
 
   it("la app móvil entra con su token Bearer", async () => {
@@ -97,6 +104,7 @@ const BASE: Usuario = {
   wallet: null,
   sesion: { aal: "aal1", metodos: [] },
   mfaConfigurado: false,
+  congelada: false,
 };
 
 describe("pasoPendiente", () => {

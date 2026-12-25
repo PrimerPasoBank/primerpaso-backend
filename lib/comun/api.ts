@@ -34,6 +34,19 @@ export async function exigirCliente(): Promise<Usuario> {
   return user;
 }
 
+export const MENSAJE_CONGELADA =
+  "Tu cuenta está en revisión y por ahora no puede mover dinero. Escríbenos a soporte para resolverlo";
+
+/**
+ * Cliente que puede sacar dinero o tomar deuda nueva: su cuenta no está
+ * congelada. Ver, recibir y pagar cuotas no lo exigen.
+ */
+export async function exigirClienteActivo(): Promise<Usuario> {
+  const user = await exigirCliente();
+  if (user.congelada) throw new ErrorApi(MENSAJE_CONGELADA, 423, "CUENTA_CONGELADA");
+  return user;
+}
+
 /** Envuelve un handler: convierte errores en respuestas JSON. */
 export function manejar<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
