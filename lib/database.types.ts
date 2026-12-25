@@ -60,11 +60,25 @@ export type Database = {
         ];
       };
       payment_requests: {
-        Row: { id: string; code: string; collector_id: string; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string };
-        Insert: { id?: string; code: string; collector_id: string; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string };
+        Row: { id: string; code: string; collector_id: string; payer_id: string | null; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string };
+        Insert: { id?: string; code: string; collector_id: string; payer_id?: string | null; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string };
         Update: { status?: string; transfer_id?: string | null; paid_at?: string | null };
         Relationships: [
           { foreignKeyName: "payment_requests_collector_id_fkey"; columns: ["collector_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      families: {
+        Row: { id: string; name: string; created_by: string; created_at: string };
+        Insert: { id?: string; name: string; created_by: string; created_at?: string };
+        Update: { name?: string };
+        Relationships: [];
+      };
+      family_members: {
+        Row: { family_id: string; profile_id: string; role: string; status: string; invited_by: string | null; created_at: string; joined_at: string | null };
+        Insert: { family_id: string; profile_id: string; role?: string; status?: string; invited_by?: string | null; created_at?: string; joined_at?: string | null };
+        Update: { role?: string; status?: string; joined_at?: string | null };
+        Relationships: [
+          { foreignKeyName: "family_members_family_id_fkey"; columns: ["family_id"]; isOneToOne: false; referencedRelation: "families"; referencedColumns: ["id"] },
         ];
       };
       chain_cursors: {
@@ -1185,6 +1199,9 @@ export type Database = {
       };
     };
     Functions: {
+      crear_familia: { Args: { p_perfil: string; p_nombre: string }; Returns: string };
+      aceptar_familia: { Args: { p_familia: string; p_perfil: string; p_maximo?: number }; Returns: string };
+      salir_de_familia: { Args: { p_familia: string; p_perfil: string }; Returns: string };
       metricas_por_dia: {
         Args: { p_desde: string };
         Returns: { dia: string; envios: number; volumen_stroops: number; cobros_creados: number; cobros_pagados: number; altas: number }[];
