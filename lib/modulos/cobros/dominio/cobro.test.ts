@@ -60,6 +60,14 @@ describe("estado y pago", () => {
     expect(motivoParaNoPagar({ ...abierto, expires_at: "2026-01-01T00:00:00Z" }, "carlos", ahora)).toMatch(/venció/);
   });
 
+  it("un pedido de dinero solo lo paga la persona a quien se le pidió", () => {
+    const pedido = { ...abierto, payer_id: "carlos" };
+    expect(motivoParaNoPagar(pedido, "carlos", ahora)).toBeNull();
+    expect(motivoParaNoPagar(pedido, "luis", ahora)).toBe("Este pedido de dinero es para otra persona");
+    expect(estadoVisible({ ...pedido, status: "declined" }, ahora)).toBe("rechazado");
+    expect(motivoParaNoPagar({ ...pedido, status: "declined" }, "carlos", ahora)).toMatch(/Rechazaste/);
+  });
+
   it("con monto fijo se paga ese monto, diga lo que diga quien paga", () => {
     expect(montoAPagar({ amount_stroops: 500 }, 1n)).toBe(500n);
     expect(montoAPagar({ amount_stroops: null }, 300n)).toBe(300n);

@@ -1,6 +1,6 @@
 // Envía a la red un paso del préstamo ya firmado (transacción de la wallet o
 // firma de la passkey). La caché la actualiza el indexador en segundo plano.
-import { exigirCliente, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
+import { exigirClienteActivo, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { solicitudParaActuar } from "@/lib/creditos/prestamos";
 import { LOAN_ID } from "@/lib/cadena/soroban";
@@ -9,7 +9,7 @@ import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { confirmarPreparada } from "@/lib/cadena/transacciones";
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   const body = await req.json().catch(() => ({}));
   const parsed = pasoPrestamoSchema.safeParse(body);
   const firmada = firmaDe(body);

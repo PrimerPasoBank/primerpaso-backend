@@ -2,7 +2,7 @@
 //  GET  → cliente: las suyas y las que respalda · staff: todas (?status=)
 //  POST → el cliente crea una solicitud (queda "submitted").
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { exigirCliente, exigirUsuario, manejar, ErrorApi, auditar, periodoSegundos } from "@/lib/comun/api";
+import { exigirClienteActivo, exigirUsuario, manejar, ErrorApi, auditar, periodoSegundos } from "@/lib/comun/api";
 import { solicitudSchema } from "@/lib/seguridad/validation";
 import type { Enums, Tables } from "@/lib/database.types";
 import { exigirIdentidad, posicionDeSolicitud } from "@/lib/creditos/prestamos";
@@ -36,7 +36,7 @@ export const GET = manejar(async (req: Request) => {
 });
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
   if (!user.estudiante) throw new ErrorApi("Completa tus datos universitarios para pedir un crédito", 403);
   exigirIdentidad(user);

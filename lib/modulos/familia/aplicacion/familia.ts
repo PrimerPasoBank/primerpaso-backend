@@ -1,0 +1,142 @@
+// Familia: crear el grupo, invitar por @usuario, aceptar o rechazar, salir y
+// quitar. Cada cambio avisa a quien le toca.
+import "server-only";
+import { auditar, ErrorApi, notificar } from "@/lib/comun/api";
+import { buscarPorHandle } from "@/lib/pagos/repositorio";
+import type { Usuario } from "@/lib/seguridad/auth";
+import {
+  aceptar,
+  borrarInvitacion,
+  crear,
+  familiaDe,
+  invitacionesDe,
+  invitar,
+  miembrosDe,
+  perfiles,
+  quitarMiembro,
+  salir,
+  type Familia,
+} from "@/lib/modulos/familia/adaptadores/repositorio";
+import {
+  activos,
+  MAXIMO_MIEMBROS,
+  motivoAlAceptar,
+  motivoParaNoInvitar,
+  motivoParaNoQuitar,
+  nombreDeFamilia,
+  type Miembro,
+} from "@/lib/modulos/familia/dominio/familia";
+
+export type MiembroVisible = {
+  id: string;
+  nombre: string;
+  handle: string | null;
+  rol: "dueno" | "miembro";
+  estado: "activo" | "invitado";
+  desde: string;
+  /** Es la persona que pregunta. */
+  yo: boolean;
+};
+export type MiFamilia = {
+  familia: (Familia & { miembros: MiembroVisible[]; soyDueno: boolean; maximo: number }) | null;
+  invitaciones: { familiaId: string; nombre: string; invitadoPor: { nombre: string; handle: string | null } | null; creada: string }[];
+};
+
+async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible[]> {
+  const quien = await perfiles(miembros.map((m) => m.profile_id));
+  return miembros.map((m) => {
+    const p = quien.get(m.profile_id);
+    return {
+      id: m.profile_id,
+      nombre: p?.nombre ?? "Alguien",
+      handle: p?.handle ?? null,
+      rol: m.role === "owner" ? "dueno" : "miembro",
+      estado: m.status === "active" ? "activo" : "invitado",
+      desde: m.joined_at ?? m.created_at,
+      yo: m.profile_id === yo,
+    };
+  });
+}
+
+export async function verFamilia(user: Usuario): Promise<MiFamilia> {
+  const [familia, recibidas] = await Promise.all([familiaDe(user.id), invitacionesDe(user.id)]);
+  const quien = await perfiles(recibidas.flatMap((i) => (i.invitadoPor ? [i.invitadoPor] : [])));
+  const invitaciones = recibidas.map((i) => {
+    const p = i.invitadoPor ? quien.get(i.invitadoPor) : undefined;
+    return { familiaId: i.familia.id, nombre: i.familia.nombre, invitadoPor: p ? { nombre: p.nombre, handle: p.handle } : null, creada: i.creada };
+  });
+  if (!familia) return { familia: null, invitaciones };
+  const miembros = await miembrosDe(familia.id);
+  return {
+    familia: {
+      ...familia,
+      miembros: await visibles(miembros, user.id),
+      soyDueno: miembros.some((m) => m.profile_id === user.id && m.role === "owner"),
+      maximo: MAXIMO_MIEMBROS,
+    },
+    invitaciones,
+  };
+}
+
+/** La familia de la persona con sus miembros, o un error si no tiene. */
+async function laMia(user: Usuario): Promise<{ familia: Familia; miembros: Miembro[] }> {
+  const familia = await familiaDe(user.id);
+  if (!familia) throw new ErrorApi("Todavía no estás en una familia", 404);
+  return { familia, miembros: await miembrosDe(familia.id) };
+}
+
+export async function crearFamilia(user: Usuario, nombre: string): Promise<MiFamilia> {
+  const limpio = nombreDeFamilia(nombre);
+  if (!limpio) throw new ErrorApi("Ponle un nombre de hasta 40 caracteres a tu familia");
+  if (!user.handle) throw new ErrorApi("Elige tu usuario para crear una familia", 409);
+  const id = await crear(user.id, limpio);
+  if (!id) throw new ErrorApi("Ya estás en una familia. Sal de ella para crear otra", 409);
+  await auditar(user.id, "family_created", "family", id);
+  return verFamilia(user);
+}
+
+export async function invitarAFamilia(user: Usuario, handle: string): Promise<MiFamilia> {
+  const { familia, miembros } = await laMia(user);
+  const invitado = await buscarPorHandle(handle);
+  if (!invitado) throw new ErrorApi("No encontramos ese usuario", 404);
+  const motivo = motivoParaNoInvitar(miembros, user.id, invitado.id);
+  if (motivo) throw new ErrorApi(motivo, 409);
+  if (!(await invitar(familia.id, invitado.id, user.id))) throw new ErrorApi("Ya invitaste a esa persona", 409);
+  await notificar(invitado.id, "family_invited", { familia: familia.nombre, por: user.handle ?? null });
+  return verFamilia(user);
+}
+
+export async function aceptarInvitacion(user: Usuario, familiaId: string): Promise<MiFamilia> {
+  const motivo = motivoAlAceptar(await aceptar(familiaId, user.id, MAXIMO_MIEMBROS));
+  if (motivo) throw new ErrorApi(motivo, 409);
+  const otros = activos(await miembrosDe(familiaId)).filter((m) => m.profile_id !== user.id);
+  await Promise.all(otros.map((m) => notificar(m.profile_id, "family_joined", { quien: user.handle ?? null })));
+  return verFamilia(user);
+}
+
+export async function rechazarInvitacion(user: Usuario, familiaId: string): Promise<MiFamilia> {
+  if (!(await borrarInvitacion(familiaId, user.id))) throw new ErrorApi("Esta invitación ya no existe", 404);
+  return verFamilia(user);
+}
+
+export async function salirDeFamilia(user: Usuario): Promise<MiFamilia> {
+  const { familia, miembros } = await laMia(user);
+  if ((await salir(familia.id, user.id)) !== "ok") throw new ErrorApi("Ya no estás en esa familia", 409);
+  const quedan = activos(miembros).filter((m) => m.profile_id !== user.id);
+  await Promise.all(quedan.map((m) => notificar(m.profile_id, "family_left", { quien: user.handle ?? null })));
+  return verFamilia(user);
+}
+
+/** Quita a un miembro o cancela una invitación. Solo el dueño. */
+export async function quitarDeFamilia(user: Usuario, perfilId: string): Promise<MiFamilia> {
+  const { familia, miembros } = await laMia(user);
+  const motivo = motivoParaNoQuitar(miembros, user.id, perfilId);
+  if (motivo) throw new ErrorApi(motivo, 409);
+  const era = miembros.find((m) => m.profile_id === perfilId);
+  if (era?.status === "invited") {
+    await borrarInvitacion(familia.id, perfilId);
+  } else if (await quitarMiembro(familia.id, perfilId)) {
+    await notificar(perfilId, "family_removed", { familia: familia.nombre });
+  }
+  return verFamilia(user);
+}

@@ -76,6 +76,76 @@ export const envioSchema = z.object({
   clave: z.uuid("Vuelve a empezar el envío"),
 });
 
+/** Monto opcional: vacío o ausente significa "lo elige quien paga". */
+const montoOpcional = z
+  .string()
+  .optional()
+  .transform((texto, ctx) => {
+    if (texto === undefined || !texto.trim()) return null;
+    try {
+      return textoAStroops(texto);
+    } catch (e) {
+      ctx.addIssue({ code: "custom", message: (e as Error).message });
+      return z.NEVER;
+    }
+  });
+
+/** Nuevo cobro. */
+export const cobroSchema = z.object({
+  monto: montoOpcional,
+  concepto: z
+    .string({ error: "Escribe el concepto" })
+    .trim()
+    .min(1, "Escribe el concepto")
+    .max(140, "El concepto puede tener hasta 140 caracteres"),
+  dias: z.coerce.number().int().min(1, "Elige entre 1 y 30 días").max(30, "Elige entre 1 y 30 días").optional(),
+});
+
+/** Pago de un cobro: el monto solo cuenta si el cobro no lo fija. */
+export const pagoCobroSchema = z.object({
+  monto: montoOpcional,
+  clave: z.uuid("Vuelve a empezar el pago"),
+});
+
+/** @usuario de otra persona: si no es válido, no existe. */
+const handleDeOtro = z.string({ error: "Escribe el @usuario" }).transform((texto, ctx) => {
+  const v = validarHandle(texto.replace(/^@/, ""));
+  if (v.ok) return v.handle;
+  ctx.addIssue({ code: "custom", message: "No encontramos ese usuario" });
+  return z.NEVER;
+});
+
+/** Nueva familia. */
+export const familiaSchema = z.object({
+  nombre: z
+    .string({ error: "Ponle un nombre a tu familia" })
+    .trim()
+    .min(1, "Ponle un nombre a tu familia")
+    .max(40, "El nombre puede tener hasta 40 caracteres"),
+});
+
+/** Invitar a alguien a la familia. */
+export const invitarFamiliaSchema = z.object({ handle: handleDeOtro });
+
+/** Pedir dinero a alguien de la familia: el monto es obligatorio. */
+export const pedidoSchema = z.object({
+  handle: handleDeOtro,
+  monto: z.string({ error: "Escribe el monto" }).transform((texto, ctx) => {
+    try {
+      return textoAStroops(texto);
+    } catch (e) {
+      ctx.addIssue({ code: "custom", message: (e as Error).message });
+      return z.NEVER;
+    }
+  }),
+  concepto: z
+    .string({ error: "Cuenta para qué es" })
+    .trim()
+    .min(1, "Cuenta para qué es")
+    .max(140, "El concepto puede tener hasta 140 caracteres"),
+  dias: z.coerce.number().int().min(1, "Elige entre 1 y 30 días").max(30, "Elige entre 1 y 30 días").optional(),
+});
+
 /** Datos universitarios del estudiante (student_profiles). */
 export const universidadSchema = z.object({
   universityName: z.string().trim().min(2, "La universidad es obligatoria").max(160),

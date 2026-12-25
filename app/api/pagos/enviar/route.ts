@@ -2,7 +2,7 @@
 //   Cuenta clásica: { id, signedXdr } con la transacción firmada.
 //   Cuenta con passkey: { id, asercion } con lo que devolvió la passkey.
 import { z } from "zod";
-import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
+import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { enviar, enviarConPasskey } from "@/lib/pagos/transferencias";
 
 const b64url = z.string().regex(/^[A-Za-z0-9_-]+$/).max(10_000);
@@ -15,7 +15,7 @@ const schema = z.union([
 ]);
 
 export const POST = manejar(async (req: Request) => {
-  const user = await exigirCliente();
+  const user = await exigirClienteActivo();
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) throw new ErrorApi("Falta la confirmación del envío");
   const d = parsed.data;

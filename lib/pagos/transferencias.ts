@@ -30,7 +30,14 @@ import { revisarClientData } from "@/lib/modulos/cuenta/dominio/desafio";
 import { estadoEnvioPasskey, venceEnvio } from "@/lib/modulos/cuenta/dominio/envio";
 import type { Asercion } from "@/lib/modulos/cuenta/dominio/firma";
 
-export type DatosEnvio = { handle: string; stroops: bigint; nota: string | null; clave: string };
+export type DatosEnvio = {
+  handle: string;
+  stroops: bigint;
+  nota: string | null;
+  clave: string;
+  /** Cobro que paga este envío, si lo hay. */
+  cobroId?: string | null;
+};
 export type ResultadoEnvio = { id: string; estado: string; hash: string | null; link?: string };
 
 const resultado = (e: Envio, estado = e.status): ResultadoEnvio => ({
@@ -79,6 +86,7 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
       fee_stroops: Number(fee),
       note: d.nota,
       client_key: d.clave,
+      payment_request_id: d.cobroId ?? null,
     };
     if ((await walletDe(user.id))?.kind === "contrato") {
       const p = await prepararEnRed(user.wallet, para.wallet, d.stroops).catch((e) => {
@@ -101,7 +109,12 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
       envio = await crear({ ...base, tx_hash: tx.hash, unsigned_xdr: tx.xdr, expires_at: tx.vence.toISOString() });
     }
   }
-  if (envio.recipient_id !== para.id || BigInt(envio.amount_stroops) !== d.stroops || envio.note !== d.nota) {
+  if (
+    envio.recipient_id !== para.id ||
+    BigInt(envio.amount_stroops) !== d.stroops ||
+    envio.note !== d.nota ||
+    (envio.payment_request_id ?? null) !== (d.cobroId ?? null)
+  ) {
     throw new ErrorApi("Esta confirmación es de otro envío. Vuelve a empezar", 409);
   }
   const passkey = pedidoDeFirma(envio, conPasskey(envio) ? ((await walletDe(user.id))?.credential_id ?? null) : null);

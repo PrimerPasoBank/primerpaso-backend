@@ -10,11 +10,12 @@ contratos Soroban.
 
 | Carpeta | Contenido |
 | --- | --- |
-| `app/api/` | Rutas de la API, por dominio: `auth`, `cuenta`, `pagos`, `movimientos`, `loans`, `applications`, `admin`, `cron`… |
+| `app/api/` | Rutas de la API, por dominio: `auth`, `cuenta`, `pagos`, `cobros`, `movimientos`, `loans`, `applications`, `admin`, `cron`… |
 | `app/auth/callback` | Vuelta del login con Google y de los enlaces de correo |
 | `lib/seguridad` | Sesión (cookie o Bearer), staff con MFA, límite de intentos, CORS, validaciones |
 | `lib/cadena` | Stellar RPC, contratos Soroban, indexador |
 | `lib/pagos`, `lib/cuenta`, `lib/creditos`, `lib/negocio` | Reglas de cada dominio |
+| `lib/modulos/<módulo>/` | Módulos nuevos por capas: `dominio`, `aplicacion` y `adaptadores` (`cuenta`, `cobros`) |
 | `supabase/migrations/` | Migraciones de la base, en orden |
 | `scripts/` | Semilla de testnet, tipos de la base, indexador y pruebas en testnet |
 
@@ -53,6 +54,9 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 - [Seguridad](docs/seguridad.md)
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
 - [Lector único de la red](docs/lector.md)
+- [API de cobros](docs/api-cobros.md)
+- [API de familia: grupo y pedidos de dinero](docs/api-familia.md)
+- [API del equipo: clientes, métricas y operación](docs/api-admin.md)
 - [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
 - [Diseño de la E3b: cuenta con passkey](docs/diseno/e3b-cuenta-passkey.md) (borrador)
 
