@@ -105,6 +105,14 @@ describe("preparar un envío", () => {
     await prepararEnvio(ana, datos);
     await expect(prepararEnvio(ana, { ...datos, stroops: 1n })).rejects.toThrow("otro envío");
     await expect(prepararEnvio(ana, { ...datos, nota: "otra" })).rejects.toThrow("otro envío");
+    await expect(prepararEnvio(ana, { ...datos, cobroId: "c1" })).rejects.toThrow("otro envío");
+  });
+
+  it("el envío que paga un cobro queda asociado a él", async () => {
+    await prepararEnvio(ana, { ...datos, cobroId: "c1" });
+    expect(m.filas[0]).toMatchObject({ payment_request_id: "c1" });
+    await prepararEnvio(ana, { ...datos, clave: "k2" });
+    expect(m.filas[1]).toMatchObject({ payment_request_id: null });
   });
 
   it.each([
