@@ -1,10 +1,12 @@
 // Reglas de un cobro, sin red ni base.
 
-export type EstadoCobro = "open" | "paid" | "cancelled";
+export type EstadoCobro = "open" | "paid" | "cancelled" | "declined";
 export type Cobro = {
   id: string;
   code: string;
   collector_id: string;
+  /** Pedido de dinero a una persona: solo ella lo paga o lo rechaza. */
+  payer_id?: string | null;
   amount_stroops: number | null;
   concept: string;
   expires_at: string;
@@ -15,7 +17,7 @@ export type Cobro = {
 };
 
 /** Lo que ve quien abre el cobro: "vencido" no se guarda, se calcula. */
-export type EstadoVisible = "abierto" | "pagado" | "cancelado" | "vencido";
+export type EstadoVisible = "abierto" | "pagado" | "cancelado" | "rechazado" | "vencido";
 
 export const LARGO_CODIGO = 10;
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -51,6 +53,7 @@ export function vencimiento(ahora: Date, dias = DIAS_POR_DEFECTO): Date {
 export function estadoVisible(c: Pick<Cobro, "status" | "expires_at">, ahora: Date): EstadoVisible {
   if (c.status === "paid") return "pagado";
   if (c.status === "cancelled") return "cancelado";
+  if (c.status === "declined") return "rechazado";
   return new Date(c.expires_at) <= ahora ? "vencido" : "abierto";
 }
 
@@ -64,13 +67,20 @@ export function montoAPagar(c: Pick<Cobro, "amount_stroops">, elegido: bigint | 
 }
 
 /** Motivo por el que no se puede pagar, o null si se puede. */
-export function motivoParaNoPagar(c: Pick<Cobro, "status" | "expires_at" | "collector_id">, pagadorId: string, ahora: Date): string | null {
+export function motivoParaNoPagar(
+  c: Pick<Cobro, "status" | "expires_at" | "collector_id" | "payer_id">,
+  pagadorId: string,
+  ahora: Date,
+): string | null {
   if (c.collector_id === pagadorId) return "No puedes pagar tu propio cobro";
+  if (c.payer_id && c.payer_id !== pagadorId) return "Este pedido de dinero es para otra persona";
   switch (estadoVisible(c, ahora)) {
     case "pagado":
       return "Este cobro ya fue pagado";
     case "cancelado":
       return "Este cobro fue cancelado";
+    case "rechazado":
+      return "Rechazaste este pedido. Si cambiaste de idea, envía el dinero desde Enviar";
     case "vencido":
       return "Este cobro venció. Pídele uno nuevo a quien te cobra";
     default:
