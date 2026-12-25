@@ -21,7 +21,7 @@ export async function porId(id: string): Promise<FilaCliente | null> {
 }
 
 export type Actividad = {
-  congelada: { desde: string; motivo: string; por: string | null } | null;
+  congelamiento: { desde: string; motivo: string; por: string | null } | null;
   kyc: string | null;
   cuentaConPasskey: boolean;
   envios: { id: string; sale: boolean; stroops: number; estado: string; nota: string | null; fecha: string }[];
@@ -54,7 +54,7 @@ export async function actividad(id: string): Promise<Actividad> {
     por = quien.data?.full_name ?? null;
   }
   return {
-    congelada: p?.frozen_at ? { desde: p.frozen_at, motivo: p.frozen_reason ?? "", por } : null,
+    congelamiento: p?.frozen_at ? { desde: p.frozen_at, motivo: p.frozen_reason ?? "", por } : null,
     kyc: kyc.data?.status ?? null,
     cuentaConPasskey: wallet.data?.kind === "contrato",
     envios: (envios.data ?? []).map((e) => ({
