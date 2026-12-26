@@ -7,6 +7,7 @@ import { revisionSchema } from "@/lib/seguridad/validation";
 import type { Enums } from "@/lib/database.types";
 import { leerJson } from "@/lib/comun/cuerpo";
 import { mapearConTope } from "@/lib/comun/paralelo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 /** La cola se atiende de la más vieja a la más nueva: alcanza con las primeras 50. */
 const MAXIMO_LISTA = 50;
@@ -38,7 +39,7 @@ export const GET = manejar(async (req: Request) => {
 export const POST = manejar(async (req: Request) => {
   const user = await exigirUsuario(["operator", "admin"]);
   const parsed = revisionSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const { id, decision, reason } = parsed.data;
   if (decision === "reject" && !reason) throw new ErrorApi("Indica el motivo del rechazo");
 

@@ -10,12 +10,13 @@ import { balanceUsdc } from "@/lib/cadena/stellar";
 import { dinero } from "@/lib/comun/format";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
   if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   const parsed = pagoSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi("Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const { loanId, principalUsd, interestUsd } = parsed.data;
 
   const { data: loan } = await supabaseAdmin()

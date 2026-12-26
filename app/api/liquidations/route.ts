@@ -9,6 +9,7 @@ import { LOAN_ID, aUsdc, arg, cotizarPago, ejecutarComoServidor, operatorKeypair
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { leerJson } from "@/lib/comun/cuerpo";
 import { mapearConTope } from "@/lib/comun/paralelo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 /** Cada préstamo activo se cotiza en la red: tope de lista y de consultas a la vez. */
 const MAXIMO_LISTA = 200;
@@ -42,7 +43,7 @@ export const GET = manejar(async () => {
 export const POST = manejar(async (req: Request) => {
   const user = await exigirUsuario(["admin"]);
   const parsed = z.object({ loanId: z.coerce.number().int().positive() }).safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi("Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const { loanId } = parsed.data;
 
   const q = await cotizarPago(loanId);

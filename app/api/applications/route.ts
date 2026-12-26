@@ -11,6 +11,7 @@ import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { leerJson } from "@/lib/comun/cuerpo";
 import { mapearConTope } from "@/lib/comun/paralelo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 /** Tope de la lista y de lecturas a la red a la vez (una por solicitud aprobada). */
 const MAXIMO_LISTA = 100;
@@ -48,7 +49,7 @@ export const POST = manejar(async (req: Request) => {
   exigirIdentidad(user);
 
   const parsed = solicitudSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const d = parsed.data;
 
   const db = supabaseAdmin();

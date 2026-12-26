@@ -11,11 +11,12 @@ import { tieneTrustlineUsdc, balanceUsdc } from "@/lib/cadena/stellar";
 import { dinero } from "@/lib/comun/format";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
   const parsed = pasoPrestamoSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi("Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const { applicationId, step } = parsed.data;
   const { app, esEstudiante, walletEstudiante } = await solicitudParaActuar(applicationId, user);
   const wallet = user.wallet!;
