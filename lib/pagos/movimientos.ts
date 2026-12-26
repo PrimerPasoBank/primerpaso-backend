@@ -3,7 +3,7 @@
 import "server-only";
 import { ErrorApi, linkTx } from "@/lib/comun/api";
 import { leerMovimientos } from "@/lib/cadena/movimientos";
-import { titulo, type Contexto, type Movimiento } from "@/lib/pagos/describir";
+import { contextoDe, titulo, type Contexto, type Movimiento } from "@/lib/pagos/describir";
 import { consultarEnvio } from "@/lib/pagos/transferencias";
 import type { Usuario } from "@/lib/seguridad/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -137,11 +137,38 @@ async function contexto(userId: string, hashes: string[]): Promise<Contexto> {
   };
 }
 
-/** Una página de movimientos, del más nuevo al más antiguo. */
+type Pagina = { movimientos: Movimiento[]; hayMas: boolean };
+type FilaMovimiento = { event_id: string; direction: string; counterparty: string | null; amount_stroops: number; tx_hash: string; occurred_at: string };
+
+function armarPagina(data: FilaMovimiento[], limite: number, c: Contexto): Pagina {
+  return {
+    hayMas: data.length > limite,
+    movimientos: data.slice(0, limite).map((f) => ({
+      id: f.event_id,
+      ...titulo(f, c),
+      stroops: `${f.direction === "out" ? "-" : ""}${f.amount_stroops}`,
+      fecha: f.occurred_at,
+      link: linkTx(f.tx_hash),
+    })),
+  };
+}
+
+/**
+ * Una página de movimientos, del más nuevo al más antiguo, con su contexto en
+ * un solo viaje a la base (función movimientos_de, migración 0021). Si la
+ * base todavía no tiene la función, se lee por partes.
+ */
 export async function listarMovimientos(
   user: Usuario,
   { antesDe, limite = POR_PAGINA }: { antesDe?: string; limite?: number } = {},
-): Promise<{ movimientos: Movimiento[]; hayMas: boolean }> {
+): Promise<Pagina> {
+  const { data, error } = await supabaseAdmin().rpc("movimientos_de", { p_perfil: user.id, p_antes: antesDe ?? null, p_limite: limite });
+  if (error?.code === "PGRST202") return listarPorPartes(user, { antesDe, limite });
+  if (error) throw falla();
+  return armarPagina(data, limite, contextoDe(data.slice(0, limite)));
+}
+
+async function listarPorPartes(user: Usuario, { antesDe, limite }: { antesDe?: string; limite: number }): Promise<Pagina> {
   let q = supabaseAdmin()
     .from("account_movements").select("*").eq("profile_id", user.id)
     .order("event_id", { ascending: false }).limit(limite + 1);
@@ -150,15 +177,5 @@ export async function listarMovimientos(
   if (error) throw falla();
   const filas = data.slice(0, limite);
   if (!filas.length) return { movimientos: [], hayMas: false };
-  const c = await contexto(user.id, [...new Set(filas.map((f) => f.tx_hash))]);
-  return {
-    hayMas: data.length > limite,
-    movimientos: filas.map((f) => ({
-      id: f.event_id,
-      ...titulo(f, c),
-      stroops: `${f.direction === "out" ? "-" : ""}${f.amount_stroops}`,
-      fecha: f.occurred_at,
-      link: linkTx(f.tx_hash),
-    })),
-  };
+  return armarPagina(data, limite, await contexto(user.id, [...new Set(filas.map((f) => f.tx_hash))]));
 }
