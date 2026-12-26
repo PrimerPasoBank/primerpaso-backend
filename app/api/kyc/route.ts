@@ -22,11 +22,11 @@ export const POST = manejar(async (req: Request) => {
   // formData() lee todo el cuerpo antes de poder mirar los archivos: se
   // rechaza antes por el largo declarado (los navegadores siempre lo envían).
   const largo = Number(req.headers.get("content-length") ?? "");
-  if (!largo) return errorJson("Formulario inválido", 411);
+  if (!largo) return errorJson("Revisa el formulario: falta un dato o un archivo", 411);
   if (largo > MAX_FORMULARIO) return errorJson("Los archivos pesan demasiado: máximo 5 MB cada uno", 413);
 
   const form = await req.formData().catch(() => null);
-  if (!form) return errorJson("Formulario inválido", 400);
+  if (!form) return errorJson("Revisa el formulario: falta un dato o un archivo", 400);
 
   const parsed = kycSchema.safeParse({
     firstName: form.get("firstName"),
