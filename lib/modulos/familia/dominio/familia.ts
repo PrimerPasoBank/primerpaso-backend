@@ -63,3 +63,17 @@ export function motivoAlAceptar(resultado: string): string | null {
       return "Esta invitación ya no existe";
   }
 }
+
+/**
+ * Motivo por el que esa persona no puede ser garante desde la familia, o null.
+ * Debe ser un miembro activo (no una invitación) y no uno mismo. Que tenga la
+ * identidad verificada lo revisa la aplicación, que lee la base.
+ */
+export function motivoParaNoRespaldar(miembros: Miembro[], quien: string, garante: string): string | null {
+  if (!miembros.some((m) => m.profile_id === quien && m.status === "active")) return "Únete a una familia para elegir a tu garante desde ella";
+  if (garante === quien) return "No puedes ser tu propio garante";
+  const m = miembros.find((x) => x.profile_id === garante);
+  if (!m) return "Esa persona no está en tu familia";
+  if (m.status !== "active") return "Esa persona todavía no aceptó tu invitación a la familia";
+  return null;
+}
