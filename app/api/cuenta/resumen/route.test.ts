@@ -9,9 +9,17 @@ vi.mock("@/lib/seguridad/auth", async (original) => ({
 }));
 const saldo = vi.fn();
 vi.mock("@/lib/cadena/pagos", () => ({ saldoEnLedger: saldo }));
+const orden: string[] = [];
+const lector = { activo: false };
 vi.mock("@/lib/pagos/movimientos", () => ({
-  actualizarCuenta: async () => {},
-  listarMovimientos: async () => ({ movimientos: [] }),
+  lectorActivo: () => lector.activo,
+  actualizarCuenta: async () => {
+    orden.push("actualizar");
+  },
+  listarMovimientos: async () => {
+    orden.push("listar");
+    return { movimientos: [] };
+  },
 }));
 const cuota = vi.fn();
 vi.mock("@/lib/modulos/credito/aplicacion/cuota", () => ({ proximaCuotaDe: cuota }));
@@ -22,6 +30,8 @@ const PROXIMA = { prestamoId: "l1", numero: 2, total: 6, vence: "2026-12-15T12:0
 
 beforeEach(() => {
   vi.clearAllMocks();
+  orden.length = 0;
+  lector.activo = false;
   sesion.mockResolvedValue(ana);
   saldo.mockResolvedValue({ saldo: 1_000_000_000n });
 });
@@ -43,4 +53,32 @@ it("si no se puede leer el saldo, responde 503 sin inventar un saldo", async () 
   const res = await GET();
   expect(res.status).toBe(503);
   expect((await res.json()).error).toMatch(/Tu dinero está seguro/);
+});
+
+it("sin el lector, importa después de leer el saldo y lista al final", async () => {
+  cuota.mockResolvedValue(null);
+  saldo.mockImplementation(async () => {
+    orden.push("saldo");
+    return { saldo: 5n };
+  });
+  await GET();
+  expect(orden).toEqual(["saldo", "actualizar", "listar"]);
+});
+
+it("con el lector activo, saldo, pendientes y movimientos salen a la vez", async () => {
+  lector.activo = true;
+  cuota.mockResolvedValue(null);
+  let liberar: () => void = () => {};
+  saldo.mockImplementation(
+    () =>
+      new Promise((ok) => {
+        liberar = () => ok({ saldo: 5n });
+      }),
+  );
+  const res = GET();
+  // El saldo todavía no llegó y los movimientos ya se pidieron.
+  await new Promise((r) => setTimeout(r, 10));
+  expect(orden).toEqual(["actualizar", "listar"]);
+  liberar();
+  expect((await res).status).toBe(200);
 });
