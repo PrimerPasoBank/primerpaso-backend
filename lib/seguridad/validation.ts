@@ -12,26 +12,26 @@ const email = z
   .string()
   .trim()
   .toLowerCase()
-  .email("Email inválido")
-  .refine((e) => !e.endsWith("@wallet.primerpaso.local"), "Email inválido");
+  .email("Revisa tu correo: debe verse como nombre@ejemplo.com")
+  .refine((e) => !e.endsWith("@wallet.primerpaso.local"), "Usa un correo propio");
 
 /** Creación de cuenta. */
 export const registroSchema = z.object({
   fullName: z
     .string()
     .trim()
-    .min(3, "El nombre completo es obligatorio")
+    .min(3, "Escribe tu nombre completo")
     .max(120, "Nombre demasiado largo"),
   email,
   password: z
     .string()
-    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .min(8, "Tu contraseña necesita al menos 8 caracteres")
     .max(100, "Contraseña demasiado larga"),
 });
 
 export const loginSchema = z.object({
   email,
-  password: z.string().min(1, "La contraseña es obligatoria"),
+  password: z.string().min(1, "Escribe tu contraseña"),
 });
 
 /** Pedir un código de ingreso por email (sin contraseña). */
@@ -42,7 +42,7 @@ export const verificarCodigoSchema = z.object({
   code: z
     .string()
     .trim()
-    .regex(/^\d{6,8}$/, "El código debe tener 6 dígitos"),
+    .regex(/^\d{6,8}$/, "El código tiene 6 números. Revisa el último correo que te enviamos"),
 });
 
 /** @usuario, más el nombre si el login social no lo trajo. */
