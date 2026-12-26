@@ -14,7 +14,7 @@ export const POST = manejar(async (req: Request) => {
   const limite = await limitarAuth(req, "code", body?.email);
   if (limite) return limite;
   const parsed = pedirCodigoSchema.safeParse(body);
-  if (!parsed.success) return errorJson("Email inválido", 400);
+  if (!parsed.success) return errorJson("Revisa tu correo: debe verse como nombre@ejemplo.com", 400);
   const captcha = await verificarCaptcha(body?.captchaToken, ipDe(req));
   if (captcha) return errorJson(captcha, 400);
 
@@ -25,9 +25,9 @@ export const POST = manejar(async (req: Request) => {
   });
   if (error) {
     if (/rate limit/i.test(error.message)) {
-      return errorJson("Se enviaron demasiados emails. Espera unos minutos.", 429);
+      return errorJson("Ya te enviamos varios códigos. Espera unos minutos y revisa tu correo, también en spam", 429);
     }
-    return errorJson("No encontramos una cuenta con ese email.", 404);
+    return errorJson("No hay una cuenta con ese correo. Revisa que esté bien escrito o crea una cuenta", 404);
   }
   return Response.json({ ok: true });
 });

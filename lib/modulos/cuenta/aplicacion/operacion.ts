@@ -84,7 +84,7 @@ export async function operacionFirmada(
     return { clave, preparada, enviar: () => remitente().enviar(tx) };
   }
 
-  if (!esCuentaPasskey(wallet)) throw new ErrorApi("Esta operación se confirma con tu wallet", 409);
+  if (!esCuentaPasskey(wallet)) throw new ErrorApi("Tu cuenta todavía no usa passkey. Créala en Perfil para firmar desde aquí", 409);
   const clave = clavePasskey(firmada.desafio);
   const preparada = await exigirPreparada(clave, reg.perfilId, reg.entityId, reg.method);
   const a = firmada.asercion;

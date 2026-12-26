@@ -7,7 +7,7 @@ import { aUsdc } from "@/lib/cadena/soroban";
 
 export const GET = manejar(async () => {
   const user = await exigirUsuario();
-  if (!user.wallet) throw new ErrorApi("Sin wallet vinculada");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   const [perfil, saldo] = await Promise.all([perfilCrediticio(user.wallet), balanceUsdc(user.wallet)]);
   return Response.json({ perfil, saldoUsdc: aUsdc(saldo) });
 });

@@ -10,6 +10,7 @@ import { registrarEventos } from "@/lib/comun/eventos";
 import { construirPagoUsdc, estadoEnRed, hashDe, saldoUsdcConfirmado, validarPago } from "@/lib/cadena/pagos";
 import { remitente } from "@/lib/cadena/remitente";
 import { comision } from "@/lib/negocio/tarifas";
+import { dinero } from "@/lib/comun/format";
 import {
   buscarPorHandle,
   cerrar,
@@ -75,7 +76,9 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
     const fee = comision("envio", "gratis", d.stroops);
     const saldo = await saldoUsdcConfirmado(user.wallet);
     if (saldo === null) throw new ErrorApi("Activa tu cuenta para enviar");
-    if (saldo < d.stroops + fee) throw new ErrorApi("No tienes saldo suficiente para este envío");
+    if (saldo < d.stroops + fee) {
+      throw new ErrorApi(`Tu saldo no alcanza para este envío: te faltan ${dinero(d.stroops + fee - saldo)}`);
+    }
     const base = {
       sender_id: user.id,
       recipient_id: para.id,
@@ -206,7 +209,7 @@ export async function enviar(user: Usuario, { id, signedXdr }: { id: string; sig
   if (conPasskey(e)) throw new ErrorApi("Este envío se confirma con tu passkey", 409);
 
   const tx = await validarPago(signedXdr, { origen: e.sender_address, destino: e.recipient_address, stroops: BigInt(e.amount_stroops) });
-  if (hashDe(tx) !== e.tx_hash) throw new ErrorApi("La transacción no corresponde a este envío", 403);
+  if (hashDe(tx) !== e.tx_hash) throw new ErrorApi("La firma no corresponde a este envío. Vuelve a prepararlo", 403);
 
   const r = await remitente().enviar(tx);
   // Un rechazo puede ser por repetida: lo que vale es lo que quedó en la red.

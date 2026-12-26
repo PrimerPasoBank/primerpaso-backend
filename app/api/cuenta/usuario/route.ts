@@ -5,6 +5,7 @@ import { auditar, ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { usuarioSchema } from "@/lib/seguridad/validation";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
@@ -13,7 +14,7 @@ export const POST = manejar(async (req: Request) => {
   if (user.handle) throw new ErrorApi("Ya elegiste tu usuario", 409);
 
   const parsed = usuarioSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const { handle, fullName } = parsed.data;
   // Quien envía dinero ve este nombre antes de confirmar.
   const nombre = user.fullName?.trim() || fullName;

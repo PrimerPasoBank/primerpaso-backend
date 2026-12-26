@@ -25,7 +25,10 @@ export const POST = manejar(async (req: Request) => {
   }
   const { app } = await solicitudParaActuar(applicationId, user);
   const r = await op.enviar();
-  if (!r.ok) throw new ErrorApi(`La transacción falló (${r.detail ?? "sin detalle"})`, 502);
+  if (!r.ok) {
+    console.error("[loans/submit] La red rechazó la operación", r.detail);
+    throw new ErrorApi("La red no aceptó la operación y no se movió dinero. Intenta de nuevo en un momento", 502);
+  }
 
   const id = r.returnValue !== undefined ? Number(r.returnValue as bigint) : null;
   await confirmarPreparada(op.clave, step === "deposit" ? { positionId: id, hash: r.hash ?? null } : { loanId: id, hash: r.hash ?? null });

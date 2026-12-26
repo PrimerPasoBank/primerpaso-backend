@@ -1,19 +1,18 @@
 // Datos universitarios del estudiante (student_profiles).
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
+import { errorInterno } from "@/lib/seguridad/auth";
 import { universidadSchema } from "@/lib/seguridad/validation";
-import { manejar } from "@/lib/comun/api";
+import { exigirCliente, manejar } from "@/lib/comun/api";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
-  const user = await getSessionUser();
-  if (!user) return errorJson("No autenticado", 401);
-  if (user.esStaff) return errorJson("Esta acción es solo para clientes", 403);
+  const user = await exigirCliente();
 
   const parsed = universidadSchema.safeParse(await leerJson(req));
   if (!parsed.success) {
     return Response.json(
-      { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
+      { error: mensajeDeValidacion(parsed.error), detalles: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }

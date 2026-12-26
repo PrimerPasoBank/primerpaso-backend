@@ -33,10 +33,10 @@ export async function solicitudParaActuar(applicationId: string, user: Usuario) 
   const esEstudiante = app.student_id === user.id;
   const esGarante = app.guarantor_id === user.id;
   if (!esEstudiante && !esGarante) throw new ErrorApi("Esta solicitud no es tuya", 403);
-  if (app.status !== "approved") throw new ErrorApi("La solicitud no está aprobada (o ya se abrió el préstamo)");
-  if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
+  if (app.status !== "approved") throw new ErrorApi("Esta solicitud todavía no está aprobada o ya tiene su crédito");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   const walletEstudiante = esEstudiante ? user.wallet : await walletDe(app.student_id);
-  if (!walletEstudiante) throw new ErrorApi("El estudiante aún no vinculó su wallet");
+  if (!walletEstudiante) throw new ErrorApi("El estudiante todavía no creó su cuenta");
   return { app, esEstudiante, esGarante, walletEstudiante };
 }
 
@@ -45,7 +45,7 @@ export async function posicionDeSolicitud(app: Tables<"loan_applications">): Pro
   const { data: preparada, error } = await supabaseAdmin().from("prepared_transactions")
     .select("result").eq("entity_id", app.id).eq("method", "deposit_collateral")
     .not("confirmed_at", "is", null).order("confirmed_at", { ascending: false }).limit(1).maybeSingle();
-  if (error) throw new ErrorApi("No se pudo consultar la garantía", 503);
+  if (error) throw new ErrorApi("No pudimos revisar tu garantía. Intenta de nuevo en un momento", 503);
   const positionId = (preparada?.result as { positionId?: number } | null)?.positionId;
   if (positionId) return positionId;
   const { data } = await supabaseAdmin()

@@ -11,6 +11,7 @@ import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { leerJson } from "@/lib/comun/cuerpo";
 import { mapearConTope } from "@/lib/comun/paralelo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 /** Tope de la lista y de lecturas a la red a la vez (una por solicitud aprobada). */
 const MAXIMO_LISTA = 100;
@@ -43,20 +44,20 @@ export const GET = manejar(async (req: Request) => {
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
-  if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   if (!user.estudiante) throw new ErrorApi("Completa tus datos universitarios para pedir un crédito", 403);
   exigirIdentidad(user);
 
   const parsed = solicitudSchema.safeParse(await leerJson(req));
-  if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
+  if (!parsed.success) throw new ErrorApi(mensajeDeValidacion(parsed.error));
   const d = parsed.data;
 
   const db = supabaseAdmin();
   const s = await ajustes();
   if (d.amountUsd < Number(s.min_amount_usd) || d.amountUsd > Number(s.max_amount_usd)) {
-    throw new ErrorApi(`El monto debe estar entre ${Number(s.min_amount_usd)} y ${Number(s.max_amount_usd)} USDC`);
+    throw new ErrorApi(`Puedes pedir desde $ ${Number(s.min_amount_usd)} hasta $ ${Number(s.max_amount_usd)}`);
   }
-  if (d.installments > s.max_installments) throw new ErrorApi(`Máximo ${s.max_installments} cuotas`);
+  if (d.installments > s.max_installments) throw new ErrorApi(`Puedes pagar en hasta ${s.max_installments} cuotas`);
 
   // Una solicitud en curso a la vez.
   const { count } = await db

@@ -3,9 +3,10 @@
 // "pending" hasta que un operator la revise.
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
+import { errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { kycSchema } from "@/lib/seguridad/validation";
-import { manejar } from "@/lib/comun/api";
+import { exigirCliente, manejar } from "@/lib/comun/api";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 /** Dos archivos de 5 MB más los campos: lo máximo que puede pesar un envío válido. */
@@ -13,8 +14,7 @@ const MAX_FORMULARIO = 2 * MAX_BYTES + 64 * 1024;
 const TIPOS = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 export const POST = manejar(async (req: Request) => {
-  const user = await getSessionUser();
-  if (!user) return errorJson("No autenticado", 401);
+  const user = await exigirCliente();
   // Solo se envía de nuevo si no hay una en revisión o ya aprobada.
   if (user.kycStatus === "pending") return errorJson("Tu identidad ya está en revisión", 409);
   if (user.kycStatus === "approved") return errorJson("Tu identidad ya fue verificada", 409);
@@ -22,11 +22,11 @@ export const POST = manejar(async (req: Request) => {
   // formData() lee todo el cuerpo antes de poder mirar los archivos: se
   // rechaza antes por el largo declarado (los navegadores siempre lo envían).
   const largo = Number(req.headers.get("content-length") ?? "");
-  if (!largo) return errorJson("Formulario inválido", 411);
+  if (!largo) return errorJson("Revisa el formulario: falta un dato o un archivo", 411);
   if (largo > MAX_FORMULARIO) return errorJson("Los archivos pesan demasiado: máximo 5 MB cada uno", 413);
 
   const form = await req.formData().catch(() => null);
-  if (!form) return errorJson("Formulario inválido", 400);
+  if (!form) return errorJson("Revisa el formulario: falta un dato o un archivo", 400);
 
   const parsed = kycSchema.safeParse({
     firstName: form.get("firstName"),
@@ -36,7 +36,7 @@ export const POST = manejar(async (req: Request) => {
   });
   if (!parsed.success) {
     return Response.json(
-      { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
+      { error: mensajeDeValidacion(parsed.error), detalles: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }

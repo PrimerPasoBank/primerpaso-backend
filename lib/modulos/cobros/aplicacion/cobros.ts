@@ -80,7 +80,7 @@ async function cobroExistente(codigo: string): Promise<Cobro> {
 
 async function cobradorDe(c: Cobro): Promise<CobroPublico["cobrador"]> {
   const p = await perfilDe(c.collector_id);
-  if (!p.handle) throw new ErrorApi("Este cobro ya no se puede pagar", 409);
+  if (!p.handle) throw new ErrorApi("Quien te cobra ya no tiene usuario. Pídele que te mande un cobro nuevo", 409);
   return { nombre: p.nombre, handle: p.handle };
 }
 

@@ -75,7 +75,7 @@ export async function construirPagoUsdc({ origen, destino, stroops }: Pago) {
 
 /** Comprueba que el XDR sea exactamente este pago, sin nada más. */
 export async function validarPago(xdr: string, { origen, destino, stroops }: Pago): Promise<Transaction> {
-  const invalida = () => new ErrorApi("La transacción no corresponde a este envío", 403);
+  const invalida = () => new ErrorApi("La firma no corresponde a este envío. Vuelve a prepararlo", 403);
   let tx;
   try {
     tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);

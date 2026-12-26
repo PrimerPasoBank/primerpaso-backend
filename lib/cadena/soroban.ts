@@ -204,33 +204,33 @@ export class ErrorContrato extends ErrorApi {
 const ERRORES_LOAN: Record<number, string> = {
   17: "La bóveda debe usar el mismo activo del préstamo.",
   18: "La bóveda ya está configurada y no se puede sustituir.",
-  19: "El reclamo de garantía no existe o no te pertenece.",
-  20: "La bóveda aún no puede devolver USDC; el reclamo sigue pendiente.",
+  19: "Esa garantía no existe o no es tuya.",
+  20: "Tu garantía todavía se está liberando. Te avisamos cuando puedas retirarla.",
   21: "La reserva líquida no cubre la deuda máxima prevista.",
-  22: "Las participaciones invertidas no cubren este reclamo.",
-  3: "La plataforma está en pausa.",
-  4: "No tienes permiso para esta operación.",
-  5: "La posición de garantía no existe.",
-  6: "El préstamo no existe.",
-  7: "La operación no es válida en el estado actual.",
+  22: "Tu garantía todavía se está liberando. Te avisamos cuando puedas retirarla.",
+  3: "Los créditos están en pausa por mantenimiento. Intenta más tarde.",
+  4: "Tu usuario no tiene permiso para esto.",
+  5: "Esa garantía no existe.",
+  6: "Ese crédito no existe.",
+  7: "Este crédito ya cambió de estado. Recarga la página para ver cómo está.",
   8: "El monto supera el 80% de la garantía.",
-  9: "Monto o número de cuotas fuera de los límites.",
-  10: "Parámetros inválidos.",
-  11: "Monto inválido.",
-  12: "El pago supera lo adeudado.",
-  13: "Primero debes pagar el interés pendiente.",
-  14: "El préstamo aún no está en mora (o la gracia no terminó).",
-  15: "El pool no tiene liquidez suficiente.",
-  16: "La operación rompería la garantía mínima.",
+  9: "El monto o las cuotas están fuera de lo permitido. Revisa los límites del crédito.",
+  10: "Revisa los datos e intenta de nuevo.",
+  11: "Revisa el monto.",
+  12: "Estás pagando más de lo que debes. Revisa el monto.",
+  13: "Primero paga el interés de la cuota.",
+  14: "Este crédito todavía no está vencido.",
+  15: "Ahora no hay fondos para prestar ese monto. Prueba con menos o intenta mañana.",
+  16: "Con eso tu garantía quedaría por debajo del mínimo. Prueba con un monto menor.",
 };
 
 function traducirError(crudo: string): string {
   const m = crudo.match(/Error\(Contract, #(\d+)\)/);
-  if (m) return ERRORES_LOAN[Number(m[1])] ?? `Error del contrato #${m[1]}`;
-  if (/balance is not sufficient|resulting balance is not within/i.test(crudo)) return "Saldo de USDC insuficiente.";
-  if (/trustline entry is missing/i.test(crudo)) return "Tu cuenta no tiene trustline al USDC.";
-  if (/Account not found|does not exist/i.test(crudo)) return "La cuenta no existe en la red (fondéala primero).";
-  return "La transacción no se pudo simular.";
+  if (m) return ERRORES_LOAN[Number(m[1])] ?? "No pudimos hacer esta operación. Intenta de nuevo";
+  if (/balance is not sufficient|resulting balance is not within/i.test(crudo)) return "Tu saldo no alcanza para esta operación.";
+  if (/trustline entry is missing/i.test(crudo)) return "Tu cuenta todavía no puede recibir dólares. Actívala en Perfil.";
+  if (/Account not found|does not exist/i.test(crudo)) return "Tu cuenta todavía no está activa. Actívala en Perfil.";
+  return "No pudimos preparar la operación. Intenta de nuevo en unos segundos.";
 }
 
 /**
@@ -277,15 +277,15 @@ export async function ejecutarComoServidor(keypair: Keypair, contractId: string,
  * de `metodo` en `contractId` desde `fuente`, antes de enviarlo.
  */
 export function validarXdr(xdrFirmado: string, contractId: string, metodo: string, fuente: string) {
-  const invalida = (m = "La transacción no corresponde a esta operación") => new ErrorApi(m, 403);
+  const invalida = (m = "La firma no corresponde a esta operación. Vuelve a intentarlo desde el principio") => new ErrorApi(m, 403);
   let tx;
   try {
     tx = TransactionBuilder.fromXDR(xdrFirmado, NETWORK_PASSPHRASE);
   } catch {
-    throw new ErrorApi("La transacción firmada no es válida");
+    throw new ErrorApi("No pudimos leer tu firma. Vuelve a intentarlo");
   }
-  if ("innerTransaction" in tx) throw invalida("Transacción no soportada");
-  if (tx.source !== fuente) throw invalida("La transacción no la firma tu wallet");
+  if ("innerTransaction" in tx) throw invalida("Esta forma de firmar no se admite. Vuelve a intentarlo desde la app");
+  if (tx.source !== fuente) throw invalida("La firma no es de tu cuenta. Ingresa con la cuenta correcta");
   if (tx.operations.length !== 1 || tx.operations[0].type !== "invokeHostFunction") throw invalida();
   const op = tx.operations[0] as Operation.InvokeHostFunction;
   if (op.source && op.source !== fuente) throw invalida();
