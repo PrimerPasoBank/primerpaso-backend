@@ -10,6 +10,7 @@ import { registrarEventos } from "@/lib/comun/eventos";
 import { construirPagoUsdc, estadoEnRed, hashDe, saldoUsdcConfirmado, validarPago } from "@/lib/cadena/pagos";
 import { remitente } from "@/lib/cadena/remitente";
 import { comision } from "@/lib/negocio/tarifas";
+import { dinero } from "@/lib/comun/format";
 import {
   buscarPorHandle,
   cerrar,
@@ -75,7 +76,9 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
     const fee = comision("envio", "gratis", d.stroops);
     const saldo = await saldoUsdcConfirmado(user.wallet);
     if (saldo === null) throw new ErrorApi("Activa tu cuenta para enviar");
-    if (saldo < d.stroops + fee) throw new ErrorApi("No tienes saldo suficiente para este envío");
+    if (saldo < d.stroops + fee) {
+      throw new ErrorApi(`Tu saldo no alcanza para este envío: te faltan ${dinero(d.stroops + fee - saldo)}`);
+    }
     const base = {
       sender_id: user.id,
       recipient_id: para.id,

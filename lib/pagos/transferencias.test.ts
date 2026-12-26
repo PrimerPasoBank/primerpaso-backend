@@ -120,7 +120,7 @@ describe("preparar un envío", () => {
     ["a quien no existe", { handle: "nadie" }, {}, "No encontramos"],
     ["a quien no terminó su cuenta", { handle: "nuevo" }, {}, "todavía no puede recibir"],
     ["a una cuenta sin activar", {}, { destinoActivo: false }, "todavía no puede recibir"],
-    ["sin saldo suficiente", { stroops: 1_000_000_001n }, {}, "No tienes saldo"],
+    ["sin saldo suficiente", { stroops: 1_000_000_001n }, {}, "Tu saldo no alcanza para este envío: te faltan $ 0,01"],
     ["con la cuenta propia sin activar", {}, { saldo: null }, "Activa tu cuenta"],
   ])("no se prepara %s", async (_, cambio, estado, mensaje) => {
     Object.assign(m, estado);
