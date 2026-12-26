@@ -100,6 +100,20 @@ a correr con `NEXT_PUBLIC_STELLAR_NETWORK=PUBLIC`).
   encabezado lo pone la plataforma; con otro proxy, verifica que no lo pueda
   falsificar el cliente.
 
+## Reglas que revisan las pruebas
+
+Estas reglas no dependen de acordarse: si se rompen, falla `npm test`.
+
+- Toda tabla de las migraciones tiene RLS activado; toda función `security
+  definer` fija `search_path` y le quita la ejecución a `PUBLIC` (salvo las que
+  usa la RLS) y nunca se le da a `anon` (`lib/migraciones-seguridad.test.ts`).
+- Toda ruta de `app/api` pasa por `manejar` (errores internos ocultos) o por el
+  secreto del cron, y ninguna lee el cuerpo sin tope (`app/api/rutas.test.ts`).
+  `leerJson` corta en 64 KiB; el KYC rechaza más de dos archivos de 5 MB por
+  su `Content-Length` antes de leerlo.
+- El secreto del cron se compara por su resumen SHA-256 en tiempo constante
+  (`lib/seguridad/cron.ts`).
+
 ## Cuentas de prueba
 
 Ninguna cuenta `@primerpaso.test` debe existir en la base de producción. Esta
@@ -125,3 +139,4 @@ select count(*) from auth.users where email like '%@primerpaso.test';
 - [ ] SMTP propio configurado y correos de prueba recibidos (código e invitación).
 - [ ] Redirect URLs de Supabase solo con el dominio de producción.
 - [ ] Cron del indexador (`/api/cron/indexer`) con `CRON_SECRET` largo y aleatorio.
+- [ ] Cron de limpieza (`/api/cron/limpieza`) programado y su primera ejecución en 200.
