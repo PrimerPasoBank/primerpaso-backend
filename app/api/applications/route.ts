@@ -8,6 +8,7 @@ import type { Enums, Tables } from "@/lib/database.types";
 import { exigirIdentidad, posicionDeSolicitud } from "@/lib/creditos/prestamos";
 import { leerPosicion } from "@/lib/cadena/soroban";
 import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
+import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 
 const CAMPOS =
   "id, student_id, guarantor_id, guarantor_source, purpose, purpose_detail, amount_usd, collateral_amount, rate_bps, installments, status, rejection_reason, created_at, updated_at, student:profiles!loan_applications_student_id_fkey(full_name), guarantor:profiles!loan_applications_guarantor_id_fkey(full_name)";
@@ -47,8 +48,7 @@ export const POST = manejar(async (req: Request) => {
   const d = parsed.data;
 
   const db = supabaseAdmin();
-  const { data: s } = await db.from("platform_settings").select("*").eq("id", true).single();
-  if (!s) throw new ErrorApi("Parámetros no disponibles", 503);
+  const s = await ajustes();
   if (d.amountUsd < Number(s.min_amount_usd) || d.amountUsd > Number(s.max_amount_usd)) {
     throw new ErrorApi(`El monto debe estar entre ${Number(s.min_amount_usd)} y ${Number(s.max_amount_usd)} USDC`);
   }

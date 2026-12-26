@@ -7,11 +7,12 @@ import { exigirUsuario, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/a
 import { parametrosSchema } from "@/lib/seguridad/validation";
 import { LOAN_ID, aStroops, aUsdc, adminKeypair, ejecutarComoServidor, leerParams, poolDisponible } from "@/lib/cadena/soroban";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
+import { ajustes, olvidarAjustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 export const GET = manejar(async () => {
-  const user = await getSessionUser();
-  const { data } = await supabaseAdmin().from("platform_settings").select("*").eq("id", true).single();
+  // Los parámetros y la sesión no dependen uno del otro: se piden a la vez.
+  const [user, data] = await Promise.all([getSessionUser(), ajustes().catch(() => null)]);
   if (!user?.esStaff) return Response.json({ settings: data });
 
   const [p, pool] = await Promise.all([leerParams(), poolDisponible()]);
@@ -68,6 +69,7 @@ export const PUT = manejar(async (req: Request) => {
     .from("platform_settings")
     .update({ ...p, updated_at: new Date().toISOString() })
     .eq("id", true);
+  olvidarAjustes();
   sincronizarEnSegundoPlano();
   await auditar(user.id, "settings_updated", "platform_settings", "true", { ...p, tx_hash: r.hash });
   return Response.json({ ok: true, hash: r.hash, link: linkTx(r.hash) });
