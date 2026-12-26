@@ -11,6 +11,7 @@ import { supabaseServidor } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ErrorApi } from "@/lib/comun/errores";
 import type { Enums, Tables } from "@/lib/database.types";
+import { medir } from "@/lib/comun/tiempos";
 import { evaluarSesionStaff, exigeMfaStaff, type SesionAuth } from "@/lib/seguridad/politica-staff";
 
 export type Rol = Enums<"user_role">;
@@ -48,6 +49,10 @@ export type Usuario = {
  * su token (hasta 1 hora).
  */
 export async function getSessionUser(): Promise<Usuario | null> {
+  return medir("sesion", leerSesion);
+}
+
+async function leerSesion(): Promise<Usuario | null> {
   const supabase = await supabaseServidor();
   // La app móvil manda su token; la web, la cookie (getClaims sin argumento).
   const token = tokenBearer((await headers()).get("authorization")) ?? undefined;

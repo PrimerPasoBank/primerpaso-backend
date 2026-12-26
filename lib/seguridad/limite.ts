@@ -5,6 +5,7 @@
 import "server-only";
 import { limitador } from "@/lib/seguridad/limitador";
 import { ipDe } from "@/lib/seguridad/peticion";
+import { medir } from "@/lib/comun/tiempos";
 
 export const MENSAJE_LIMITE = "Demasiados intentos. Espera un minuto e intenta de nuevo.";
 const VENTANA_SEGUNDOS = 60;
@@ -22,7 +23,7 @@ export async function limitarAuth(req: Request, ruta: string, email?: unknown): 
   if (typeof email === "string" && email.trim()) claves.push(`${ruta}:email:${email.trim().toLowerCase()}`);
 
   try {
-    const dentro = await Promise.all(claves.map((c) => limitador().sumar(c, maximo(), VENTANA_SEGUNDOS)));
+    const dentro = await medir("limite", () => Promise.all(claves.map((c) => limitador().sumar(c, maximo(), VENTANA_SEGUNDOS))));
     if (dentro.includes(false)) {
       return Response.json({ error: MENSAJE_LIMITE }, { status: 429, headers: { "Retry-After": String(VENTANA_SEGUNDOS) } });
     }
