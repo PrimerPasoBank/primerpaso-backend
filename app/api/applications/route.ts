@@ -2,14 +2,15 @@
 //  GET  → cliente: las suyas y las que respalda · staff: todas (?status=)
 //  POST → el cliente crea una solicitud (queda "submitted").
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { exigirClienteActivo, exigirUsuario, manejar, ErrorApi, auditar, periodoSegundos } from "@/lib/comun/api";
+import { exigirClienteActivo, exigirUsuario, manejar, ErrorApi, auditar, notificar, periodoSegundos } from "@/lib/comun/api";
 import { solicitudSchema } from "@/lib/seguridad/validation";
 import type { Enums, Tables } from "@/lib/database.types";
 import { exigirIdentidad, posicionDeSolicitud } from "@/lib/creditos/prestamos";
 import { leerPosicion } from "@/lib/cadena/soroban";
+import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 
 const CAMPOS =
-  "id, student_id, guarantor_id, purpose, purpose_detail, amount_usd, collateral_amount, rate_bps, installments, status, rejection_reason, created_at, updated_at, student:profiles!loan_applications_student_id_fkey(full_name), guarantor:profiles!loan_applications_guarantor_id_fkey(full_name)";
+  "id, student_id, guarantor_id, guarantor_source, purpose, purpose_detail, amount_usd, collateral_amount, rate_bps, installments, status, rejection_reason, created_at, updated_at, student:profiles!loan_applications_student_id_fkey(full_name), guarantor:profiles!loan_applications_guarantor_id_fkey(full_name)";
 
 export const GET = manejar(async (req: Request) => {
   const user = await exigirUsuario();
@@ -61,16 +62,8 @@ export const POST = manejar(async (req: Request) => {
     .in("status", ["draft", "submitted", "approved"]);
   if (count) throw new ErrorApi("Ya tienes una solicitud en curso");
 
-  // Garante vinculado (invitación aceptada), si existe.
-  const { data: inv } = await db
-    .from("guarantor_invitations")
-    .select("guarantor_id")
-    .eq("student_id", user.id)
-    .eq("status", "accepted")
-    .not("guarantor_id", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // Garante: el elegido desde la familia o el de la invitación aceptada, si hay.
+  const garante = await elegirGarante(user, d.garanteId);
 
   // Garantía necesaria = monto / LTV, redondeada hacia arriba a centavos.
   const garantia = Math.ceil(((d.amountUsd * 10_000) / s.max_ltv_bps) * 100) / 100;
@@ -79,7 +72,8 @@ export const POST = manejar(async (req: Request) => {
     .from("loan_applications")
     .insert({
       student_id: user.id,
-      guarantor_id: inv?.guarantor_id ?? null,
+      guarantor_id: garante?.id ?? null,
+      guarantor_source: garante?.origen ?? null,
       purpose: d.purpose,
       purpose_detail: d.purposeDetail || null,
       amount_usd: d.amountUsd,
@@ -93,6 +87,10 @@ export const POST = manejar(async (req: Request) => {
     .single();
   if (error?.code === "23505") throw new ErrorApi("Ya tienes una solicitud en curso", 409);
   if (error) throw new ErrorApi(error.message, 500);
-  await auditar(user.id, "application_submitted", "loan_application", data.id, d);
+  await auditar(user.id, "application_submitted", "loan_application", data.id, { ...d, garanteOrigen: garante?.origen ?? null });
+  // Quien respalda desde la familia se entera aquí: no hubo código que compartir.
+  if (garante?.origen === "family") {
+    await notificar(garante.id, "guarantor_chosen", { por: user.handle ?? null, monto: d.amountUsd });
+  }
   return Response.json({ ok: true, solicitud: data });
 });
