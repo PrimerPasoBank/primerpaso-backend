@@ -37,3 +37,18 @@ export async function identidadDe(perfilId: string): Promise<string | null> {
   if (error) throw sinBase();
   return data?.status ?? null;
 }
+
+/** El garante de la última invitación aceptada por la persona, o null. */
+export async function garantePorInvitacion(perfilId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("guarantor_invitations")
+    .select("guarantor_id")
+    .eq("student_id", perfilId)
+    .eq("status", "accepted")
+    .not("guarantor_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw sinBase();
+  return data?.guarantor_id ?? null;
+}

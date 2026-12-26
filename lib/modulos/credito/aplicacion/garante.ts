@@ -3,7 +3,7 @@
 import "server-only";
 import { ErrorApi } from "@/lib/comun/api";
 import type { Usuario } from "@/lib/seguridad/auth";
-import { identidadDe } from "@/lib/modulos/credito/adaptadores/repositorio";
+import { garantePorInvitacion, identidadDe } from "@/lib/modulos/credito/adaptadores/repositorio";
 import { familiaDe, miembrosDe } from "@/lib/modulos/familia/adaptadores/repositorio";
 import { motivoParaNoRespaldar } from "@/lib/modulos/familia/dominio/familia";
 
@@ -21,4 +21,16 @@ export async function garanteDeFamilia(user: Usuario, garanteId: string): Promis
     throw new ErrorApi("Tu garante tiene que verificar su identidad antes de respaldarte", 409);
   }
   return garanteId;
+}
+
+export type Garante = { id: string; origen: "family" | "invitation" };
+
+/**
+ * Garante de una solicitud nueva: el elegido desde la familia si viene uno;
+ * si no, el de la última invitación aceptada; si no hay, ninguno.
+ */
+export async function elegirGarante(user: Usuario, garanteId?: string): Promise<Garante | null> {
+  if (garanteId) return { id: await garanteDeFamilia(user, garanteId), origen: "family" };
+  const porInvitacion = await garantePorInvitacion(user.id);
+  return porInvitacion ? { id: porInvitacion, origen: "invitation" } : null;
 }
