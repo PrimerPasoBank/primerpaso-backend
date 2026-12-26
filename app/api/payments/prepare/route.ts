@@ -8,11 +8,12 @@ import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aStroops, aUsdc, arg, cotizarPago } from "@/lib/cadena/soroban";
 import { balanceUsdc } from "@/lib/cadena/stellar";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
-  const parsed = pagoSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = pagoSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Datos inválidos");
   const { loanId, principalUsd, interestUsd } = parsed.data;
 

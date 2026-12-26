@@ -9,6 +9,7 @@ import { LOAN_ID, aStroops, aUsdc, adminKeypair, ejecutarComoServidor, leerParam
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { ajustes, olvidarAjustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const GET = manejar(async () => {
   // Los parámetros y la sesión no dependen uno del otro: se piden a la vez.
@@ -34,7 +35,7 @@ export const GET = manejar(async () => {
 
 export const PUT = manejar(async (req: Request) => {
   const user = await exigirUsuario(["admin"]);
-  const parsed = parametrosSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = parametrosSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Parámetros inválidos");
   const p = parsed.data;
   if (p.min_amount_usd > p.max_amount_usd) throw new ErrorApi("El mínimo no puede superar al máximo");

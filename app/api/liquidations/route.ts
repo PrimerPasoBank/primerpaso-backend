@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi, auditar, notificar, linkTx } from "@/lib/comun/api";
 import { LOAN_ID, aUsdc, arg, cotizarPago, ejecutarComoServidor, operatorKeypair } from "@/lib/cadena/soroban";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const GET = manejar(async () => {
   await exigirUsuario(["admin"]);
@@ -36,7 +37,7 @@ export const GET = manejar(async () => {
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirUsuario(["admin"]);
-  const parsed = z.object({ loanId: z.coerce.number().int().positive() }).safeParse(await req.json().catch(() => ({})));
+  const parsed = z.object({ loanId: z.coerce.number().int().positive() }).safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Datos inválidos");
   const { loanId } = parsed.data;
 

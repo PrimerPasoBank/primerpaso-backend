@@ -3,11 +3,12 @@ import { z } from "zod";
 import { exigirCliente, manejar, ErrorApi, auditar } from "@/lib/comun/api";
 import { exigirIdentidad } from "@/lib/creditos/prestamos";
 import { aceptarInvitacion } from "@/lib/creditos/invitaciones";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
   exigirIdentidad(user);
-  const parsed = z.object({ code: z.string().trim().min(4).max(64) }).safeParse(await req.json().catch(() => ({})));
+  const parsed = z.object({ code: z.string().trim().min(4).max(64) }).safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Escribe el código que te compartió el estudiante");
 
   const error = await aceptarInvitacion(user.id, parsed.data.code);

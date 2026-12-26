@@ -6,6 +6,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi, auditar } from "@/lib/comun/api";
 import { estadoStaffSchema, invitarStaffSchema } from "@/lib/seguridad/validation";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 /** Desactivar = ban de Supabase: no puede ingresar ni renovar su sesión. */
 const BAN_INDEFINIDO = "876000h";
@@ -39,7 +40,7 @@ export const GET = manejar(async () => {
 
 export const POST = manejar(async (req: Request) => {
   const admin = await exigirUsuario(["admin"]);
-  const parsed = invitarStaffSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = invitarStaffSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
   const { email, fullName } = parsed.data;
   const db = supabaseAdmin();
@@ -68,7 +69,7 @@ export const POST = manejar(async (req: Request) => {
 
 export const PATCH = manejar(async (req: Request) => {
   const admin = await exigirUsuario(["admin"]);
-  const parsed = estadoStaffSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = estadoStaffSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Datos inválidos");
   const { id, activo } = parsed.data;
   if (id === admin.id) throw new ErrorApi("No puedes desactivarte ni quitarte tu propio rol", 403);

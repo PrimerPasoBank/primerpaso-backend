@@ -4,13 +4,14 @@ import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { prepararPagoDeCobro } from "@/lib/modulos/cobros/aplicacion/cobros";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { pagoCobroSchema } from "@/lib/seguridad/validation";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request, { params }: { params: Promise<{ codigo: string }> }) => {
   const user = await exigirClienteActivo();
   // Cada preparación consulta la red y guarda un envío: comparte el límite de los envíos.
   const limite = await limitarAuth(req, "pagos", user.email);
   if (limite) return limite;
-  const parsed = pagoCobroSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = pagoCobroSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
   const { monto, clave } = parsed.data;
   return Response.json(await prepararPagoDeCobro(user, (await params).codigo, { stroops: monto, clave }));

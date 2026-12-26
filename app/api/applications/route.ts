@@ -9,6 +9,7 @@ import { exigirIdentidad, posicionDeSolicitud } from "@/lib/creditos/prestamos";
 import { leerPosicion } from "@/lib/cadena/soroban";
 import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 const CAMPOS =
   "id, student_id, guarantor_id, guarantor_source, purpose, purpose_detail, amount_usd, collateral_amount, rate_bps, installments, status, rejection_reason, created_at, updated_at, student:profiles!loan_applications_student_id_fkey(full_name), guarantor:profiles!loan_applications_guarantor_id_fkey(full_name)";
@@ -43,7 +44,7 @@ export const POST = manejar(async (req: Request) => {
   if (!user.estudiante) throw new ErrorApi("Completa tus datos universitarios para pedir un crédito", 403);
   exigirIdentidad(user);
 
-  const parsed = solicitudSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = solicitudSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
   const d = parsed.data;
 

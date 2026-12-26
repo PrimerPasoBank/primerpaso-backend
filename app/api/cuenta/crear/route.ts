@@ -7,6 +7,7 @@ import { crearCuenta } from "@/lib/modulos/cuenta/aplicacion/crear-cuenta";
 import { limitador } from "@/lib/seguridad/limitador";
 import { MENSAJE_LIMITE } from "@/lib/seguridad/limite";
 import { ipDe } from "@/lib/seguridad/peticion";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 const b64url = z.string().regex(/^[A-Za-z0-9_-]+$/).max(20_000);
 const registroSchema = z.object({
@@ -30,7 +31,7 @@ const CREACIONES_POR_DIA = 3;
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
-  const parsed = registroSchema.safeParse(await req.json().catch(() => null));
+  const parsed = registroSchema.safeParse(await leerJson(req, null));
   if (!parsed.success) throw new ErrorApi("La respuesta de la passkey no es válida");
   if (!(await limitador().sumar(`cuenta-crear:ip:${ipDe(req)}`, CREACIONES_POR_DIA, 24 * 60 * 60))) {
     return Response.json({ error: MENSAJE_LIMITE }, { status: 429 });
