@@ -618,4 +618,4 @@ repositorio, las suites en verde y lo que pasó al día siguiente.
 
 | Día | [C] | [B] | [F] | Total | Notas |
 |---|---|---|---|---|---|
-| 1 · 26 dic | | | | | |
+| 1 · 26 dic | 0 | 26 | 37 | 63 | Back: 536 pruebas, tsc y eslint en verde. Front: 146 pruebas, build y 33 e2e (Edge) en verde. Quedan para otros días: correos de Supabase (26) para el día 16; el panel del equipo (28) para el día 14; el texto listo en el payload de `notificar` (27) no hace falta, porque el front ya arma el aviso en `textoAviso()`. |
