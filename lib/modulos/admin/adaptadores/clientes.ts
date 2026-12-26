@@ -2,6 +2,7 @@
 // servidor (service_role).
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseLectura } from "@/lib/supabase/lectura";
 import { ErrorApi } from "@/lib/comun/api";
 import type { Database } from "@/lib/database.types";
 import type { Busqueda } from "@/lib/modulos/admin/dominio/busqueda";
@@ -11,7 +12,7 @@ export type FilaCliente = Database["public"]["Functions"]["buscar_clientes"]["Re
 const sinBase = () => new ErrorApi("No pudimos consultar los clientes. Intenta de nuevo en un momento", 503);
 
 export async function buscar(b: Busqueda, limite = 20): Promise<FilaCliente[]> {
-  const { data, error } = await supabaseAdmin().rpc("buscar_clientes", { p_por: b.por, p_valor: b.valor, p_limite: limite });
+  const { data, error } = await supabaseLectura().rpc("buscar_clientes", { p_por: b.por, p_valor: b.valor, p_limite: limite });
   if (error) throw sinBase();
   return data ?? [];
 }

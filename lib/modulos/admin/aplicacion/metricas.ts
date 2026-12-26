@@ -2,7 +2,7 @@
 // anterior, la serie por día y en qué punto del alta están los clientes.
 import "server-only";
 import { ErrorApi } from "@/lib/comun/api";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseLectura } from "@/lib/supabase/lectura";
 import { diaAntes, serie, sumar, tasaDeCobro, variacion, type Dia, type Periodo } from "@/lib/modulos/admin/dominio/metricas";
 
 /** Fecha de hoy en Bolivia ("2026-12-01"): los días de las métricas son de La Paz. */
@@ -11,7 +11,7 @@ export const hoyEnBolivia = (ahora: Date) => new Intl.DateTimeFormat("en-CA", { 
 const sinBase = () => new ErrorApi("No pudimos calcular las métricas. Intenta de nuevo", 503);
 
 export async function metricas(dias: Periodo, ahora = new Date()) {
-  const db = supabaseAdmin();
+  const db = supabaseLectura();
   const hoy = hoyEnBolivia(ahora);
   // Se piden dos períodos para comparar; Bolivia es UTC-4 todo el año.
   const desde = `${diaAntes(hoy, dias * 2 - 1)}T04:00:00Z`;
