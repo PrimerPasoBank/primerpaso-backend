@@ -4,10 +4,11 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi, auditar, notificar } from "@/lib/comun/api";
 import { revisionSchema } from "@/lib/seguridad/validation";
 import { aStroops, poolDisponible } from "@/lib/cadena/soroban";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirUsuario(["operator", "admin"]);
-  const parsed = revisionSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = revisionSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
   const { id, decision, reason } = parsed.data;
 

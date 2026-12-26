@@ -1,15 +1,8 @@
-import { timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { cronAutorizado } from "@/lib/seguridad/cron";
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const authorization = request.headers.get("authorization") ?? "";
-  if (!secret) return Response.json({ error: "No autorizado" }, { status: 401 });
-  const actual = Buffer.from(authorization);
-  const expected = Buffer.from(`Bearer ${secret}`);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    return Response.json({ error: "No autorizado" }, { status: 401 });
-  }
+  if (!cronAutorizado(request)) return Response.json({ error: "No autorizado" }, { status: 401 });
 
   try {
     const { error } = await supabaseAdmin()

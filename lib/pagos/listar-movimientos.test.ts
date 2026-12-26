@@ -1,0 +1,58 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Usuario } from "@/lib/seguridad/auth";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/cadena/movimientos", () => ({ leerMovimientos: vi.fn() }));
+vi.mock("@/lib/pagos/transferencias", () => ({ consultarEnvio: vi.fn() }));
+const { rpc, desde } = vi.hoisted(() => ({ rpc: vi.fn(), desde: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: () => ({ rpc, from: desde }) }));
+vi.mock("@/lib/comun/api", () => ({
+  ErrorApi: class extends Error {},
+  linkTx: (h: string) => `https://explorador/tx/${h}`,
+}));
+
+const { listarMovimientos } = await import("@/lib/pagos/movimientos");
+const ana = { id: "ana" } as Usuario;
+const fila = (event_id: string, extra = {}) => ({
+  event_id,
+  direction: "in",
+  counterparty: "GABC",
+  amount_stroops: 100,
+  tx_hash: `h${event_id}`,
+  occurred_at: "2026-12-01T00:00:00Z",
+  envio_nombre: null,
+  envio_nota: null,
+  hay_envio: false,
+  es_apertura: false,
+  es_cuota: false,
+  garantia_tipo: null,
+  ...extra,
+});
+
+beforeEach(() => {
+  rpc.mockReset();
+  desde.mockReset();
+});
+
+it("pide la página en un solo viaje y la arma con su contexto", async () => {
+  rpc.mockResolvedValue({ data: [fila("3", { hay_envio: true, envio_nombre: "Carlos", envio_nota: "pasaje" }), fila("2", { direction: "out" })], error: null });
+  const r = await listarMovimientos(ana, { limite: 20 });
+  expect(rpc).toHaveBeenCalledWith("movimientos_de", { p_perfil: "ana", p_antes: null, p_limite: 20 });
+  expect(desde).not.toHaveBeenCalled();
+  expect(r.hayMas).toBe(false);
+  expect(r.movimientos[0]).toMatchObject({ id: "3", titulo: "Carlos", nota: "pasaje", stroops: "100", link: "https://explorador/tx/h3" });
+  expect(r.movimientos[1].stroops).toBe("-100");
+});
+
+it("con una fila de más avisa que hay otra página y no la muestra", async () => {
+  rpc.mockResolvedValue({ data: [fila("3"), fila("2"), fila("1")], error: null });
+  const r = await listarMovimientos(ana, { antesDe: "4", limite: 2 });
+  expect(rpc).toHaveBeenCalledWith("movimientos_de", { p_perfil: "ana", p_antes: "4", p_limite: 2 });
+  expect(r.hayMas).toBe(true);
+  expect(r.movimientos.map((m) => m.id)).toEqual(["3", "2"]);
+});
+
+it("si la base falla, avisa sin inventar movimientos", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "57014", message: "timeout" } });
+  await expect(listarMovimientos(ana)).rejects.toThrow(/No pudimos cargar tus movimientos/);
+});

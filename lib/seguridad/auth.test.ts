@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Supabase de mentira: getClaims valida en local; getUser es la consulta de red.
-const { auth, estado, consulta } = vi.hoisted(() => {
-  const estado = { rol: "personal", autorizacion: null as string | null, congelada: null as string | null };
+const { auth, estado, consulta, rpc } = vi.hoisted(() => {
+  const estado = { rol: "personal", autorizacion: null as string | null, congelada: null as string | null, rpcFalta: false, rpcFalla: false };
   const fila = (tabla: string) =>
     tabla === "profiles" ? { full_name: "Ana Rojas", handle: "ana", role: estado.rol, frozen_at: estado.congelada } : tabla === "wallets" ? { address: "GABC" } : null;
   return {
     estado,
     auth: { getClaims: vi.fn(), getUser: vi.fn() },
+    rpc: vi.fn(async () => {
+      if (estado.rpcFalta) return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+      if (estado.rpcFalla) return { data: null, error: { code: "57014", message: "canceling statement" } };
+      return { data: { perfil: fila("profiles"), estudiante: null, kyc: null, wallet: "GABC" }, error: null };
+    }),
     consulta(tabla: string) {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
@@ -16,7 +21,8 @@ const { auth, estado, consulta } = vi.hoisted(() => {
     },
   };
 });
-vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: () => ({ from: consulta }) }));
+const desde = vi.fn((tabla: string) => consulta(tabla));
+vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: () => ({ from: desde, rpc }) }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServidor: async () => ({ auth }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(estado.autorizacion ? { authorization: estado.autorizacion } : {}) }));
 
@@ -30,6 +36,10 @@ describe("getSessionUser", () => {
     estado.rol = "personal";
     estado.autorizacion = null;
     estado.congelada = null;
+    estado.rpcFalta = false;
+    estado.rpcFalla = false;
+    desde.mockClear();
+    rpc.mockClear();
     auth.getClaims.mockReset().mockResolvedValue({ data: { claims }, error: null });
     auth.getUser.mockReset().mockResolvedValue({ data: { user: { id: "u1", factors: [] } }, error: null });
   });
@@ -39,6 +49,25 @@ describe("getSessionUser", () => {
     expect(u).toMatchObject({ id: "u1", email: "ana@x.co", handle: "ana", wallet: "GABC", esStaff: false });
     expect(u?.sesion).toEqual({ aal: "aal1", metodos: claims.amr });
     expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it("lee toda la sesión en un solo viaje a la base", async () => {
+    await getSessionUser();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("sesion_de", { p_id: "u1" });
+    expect(desde).not.toHaveBeenCalled();
+  });
+
+  it("si la base aún no tiene la función, lee por partes y da lo mismo", async () => {
+    estado.rpcFalta = true;
+    expect(await getSessionUser()).toMatchObject({ id: "u1", handle: "ana", wallet: "GABC" });
+    expect(desde).toHaveBeenCalledWith("profiles");
+  });
+
+  it("si la base falla, no adivina: responde que no pudo leer la cuenta", async () => {
+    estado.rpcFalla = true;
+    await expect(getSessionUser()).rejects.toThrow("No se pudo leer tu cuenta");
+    expect(desde).not.toHaveBeenCalled();
   });
 
   it("marca la cuenta congelada por el equipo", async () => {

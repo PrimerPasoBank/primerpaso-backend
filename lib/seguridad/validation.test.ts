@@ -47,6 +47,14 @@ describe("validación de entradas", () => {
     expect(solicitudSchema.safeParse({ ...base, amountUsd: "-5" }).success).toBe(false);
   });
 
+  it("el garante de la familia es opcional y llega como id", () => {
+    const base = { amountUsd: "1000", installments: "10", purpose: "tuition" };
+    expect(solicitudSchema.parse(base).garanteId).toBeUndefined();
+    const id = "8f9a2c34-1b6d-4e2a-9c3f-0a1b2c3d4e5f";
+    expect(solicitudSchema.parse({ ...base, garanteId: id }).garanteId).toBe(id);
+    expect(solicitudSchema.safeParse({ ...base, garanteId: "carlos" }).success).toBe(false);
+  });
+
   it("el pago exige un id de préstamo positivo", () => {
     expect(pagoSchema.safeParse({ loanId: 0 }).success).toBe(false);
     expect(pagoSchema.parse({ loanId: "4" }).loanId).toBe(4);

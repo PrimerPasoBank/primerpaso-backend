@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { auditar, ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { usuarioSchema } from "@/lib/seguridad/validation";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
@@ -11,7 +12,7 @@ export const POST = manejar(async (req: Request) => {
   if (limite) return limite;
   if (user.handle) throw new ErrorApi("Ya elegiste tu usuario", 409);
 
-  const parsed = usuarioSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = usuarioSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Datos inválidos");
   const { handle, fullName } = parsed.data;
   // Quien envía dinero ve este nombre antes de confirmar.

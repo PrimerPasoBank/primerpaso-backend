@@ -26,6 +26,7 @@ aceptar, salir y rechazar.
 | `GET /api/familia/pedidos` | Pedidos de dinero recibidos y hechos |
 | `POST /api/familia/pedidos` | Pide dinero a un miembro |
 | `POST /api/familia/pedidos/<codigo>/rechazar` | Rechaza un pedido que me hicieron |
+| `GET /api/familia/garantes` | Familiares que pueden ser garantes de mi crédito (ver [api-credito.md](api-credito.md)) |
 
 Las rutas que cambian la familia responden con la familia actualizada, igual que
 `GET /api/familia`.
@@ -101,3 +102,4 @@ pidió; para otra persona responde `409`. Quien pidió puede cancelarlo con
 | `family_removed` | quien fue quitado | `familia` |
 | `money_requested` | a quien se le pide | `codigo`, `stroops`, `concepto`, `por` |
 | `money_request_declined` | quien pidió | `codigo`, `concepto`, `por` |
+| `guarantor_chosen` | el familiar elegido como garante | `por`, `monto` |

@@ -5,9 +5,11 @@ import { registroSchema } from "@/lib/seguridad/validation";
 import { verificarCaptcha } from "@/lib/seguridad/turnstile";
 import { ipDe } from "@/lib/seguridad/peticion";
 import { limitarAuth } from "@/lib/seguridad/limite";
+import { manejar } from "@/lib/comun/api";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => null);
+export const POST = manejar(async (req: Request) => {
+  const body = (await leerJson(req, null)) as Record<string, unknown> | null;
   const limite = await limitarAuth(req, "register", body?.email);
   if (limite) return limite;
   const parsed = registroSchema.safeParse(body);
@@ -33,7 +35,7 @@ export async function POST(req: Request) {
     return errorJson("Ya existe una cuenta con ese email. Ingresa o pide un código.", 409);
   }
   return Response.json({ ok: true, email });
-}
+});
 
 function traducir(msg: string): string {
   if (/rate limit/i.test(msg)) return "Se enviaron demasiados emails. Espera unos minutos e intenta de nuevo.";

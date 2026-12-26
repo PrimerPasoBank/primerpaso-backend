@@ -25,6 +25,8 @@ const pedidos = {
 };
 vi.mock("@/lib/modulos/familia/aplicacion/familia", () => familia);
 vi.mock("@/lib/modulos/familia/aplicacion/pedidos", () => pedidos);
+const garantesPosibles = vi.fn(async () => [{ id: "c", nombre: "Carlos", handle: "carlos", puede: true, motivo: null }]);
+vi.mock("@/lib/modulos/credito/aplicacion/garante", () => ({ garantesPosibles }));
 
 const raiz = await import("@/app/api/familia/route");
 const invitar = await import("@/app/api/familia/invitaciones/route");
@@ -33,6 +35,7 @@ const quitar = await import("@/app/api/familia/miembros/[perfilId]/route");
 const salir = await import("@/app/api/familia/salir/route");
 const pedir = await import("@/app/api/familia/pedidos/route");
 const rechazar = await import("@/app/api/familia/pedidos/[codigo]/rechazar/route");
+const garantes = await import("@/app/api/familia/garantes/route");
 
 const ana = { id: "ana", email: "ana@example.test", handle: "ana", esStaff: false, wallet: "CANA" };
 const post = (body: unknown) => new Request("http://x", { method: "POST", body: JSON.stringify(body) });
@@ -93,5 +96,14 @@ describe("/api/familia/pedidos", () => {
     const res = await rechazar.POST(post({}), { params: Promise.resolve({ codigo: "Abcdefghij" }) });
     expect(res.status).toBe(200);
     expect(pedidos.rechazarPedido).toHaveBeenCalledWith(ana, "Abcdefghij");
+  });
+});
+
+describe("/api/familia/garantes", () => {
+  it("lista los familiares que pueden respaldar; sin sesión, 401", async () => {
+    expect((await (await garantes.GET()).json()).garantes).toHaveLength(1);
+    expect(garantesPosibles).toHaveBeenCalledWith(ana);
+    sesion.mockResolvedValue(null);
+    expect((await garantes.GET()).status).toBe(401);
   });
 });

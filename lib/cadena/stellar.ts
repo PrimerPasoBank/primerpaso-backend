@@ -1,5 +1,6 @@
 // Helpers de Stellar del lado servidor (Testnet), solo con Stellar RPC.
 import "server-only";
+import { medir } from "@/lib/comun/tiempos";
 import {
   Account,
   Address,
@@ -162,6 +163,11 @@ function esPasajero(e: unknown): boolean {
 
 /** Reintenta una llamada al RPC ante errores pasajeros (no ante errores del contrato). */
 export async function conReintentos<T>(fn: () => Promise<T>, intentos = 3): Promise<T> {
+  // El tiempo en la red de Stellar se ve aparte en Server-Timing ("red").
+  return medir("red", () => reintentar(fn, intentos));
+}
+
+async function reintentar<T>(fn: () => Promise<T>, intentos: number): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await fn();

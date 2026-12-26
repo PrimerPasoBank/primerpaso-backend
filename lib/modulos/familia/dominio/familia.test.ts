@@ -5,6 +5,7 @@ import {
   motivoParaNoInvitar,
   motivoParaNoPedir,
   motivoParaNoQuitar,
+  motivoParaNoRespaldar,
   nombreDeFamilia,
   type Miembro,
 } from "@/lib/modulos/familia/dominio/familia";
@@ -59,6 +60,16 @@ describe("pedir dinero", () => {
     expect(motivoParaNoPedir(familia, "ana", "luis")).toMatch(/alguien de tu familia/);
     expect(motivoParaNoPedir(familia, "ana", "ana")).toBe("No puedes pedirte dinero a ti");
     expect(motivoParaNoPedir([], "ana", "carlos")).toBe("Crea tu familia para pedir dinero");
+  });
+});
+
+describe("garante desde la familia", () => {
+  it("solo un miembro activo que no soy yo", () => {
+    expect(motivoParaNoRespaldar(familia, "carlos", "ana")).toBeNull();
+    expect(motivoParaNoRespaldar(familia, "ana", "ana")).toBe("No puedes ser tu propio garante");
+    expect(motivoParaNoRespaldar(familia, "ana", "luis")).toMatch(/todavía no aceptó/);
+    expect(motivoParaNoRespaldar(familia, "ana", "eva")).toBe("Esa persona no está en tu familia");
+    expect(motivoParaNoRespaldar([], "ana", "carlos")).toMatch(/Únete a una familia/);
   });
 });
 

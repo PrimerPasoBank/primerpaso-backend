@@ -7,11 +7,13 @@ import { exigirUsuario, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/a
 import { parametrosSchema } from "@/lib/seguridad/validation";
 import { LOAN_ID, aStroops, aUsdc, adminKeypair, ejecutarComoServidor, leerParams, poolDisponible } from "@/lib/cadena/soroban";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
+import { ajustes, olvidarAjustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const GET = manejar(async () => {
-  const user = await getSessionUser();
-  const { data } = await supabaseAdmin().from("platform_settings").select("*").eq("id", true).single();
+  // Los parámetros y la sesión no dependen uno del otro: se piden a la vez.
+  const [user, data] = await Promise.all([getSessionUser(), ajustes().catch(() => null)]);
   if (!user?.esStaff) return Response.json({ settings: data });
 
   const [p, pool] = await Promise.all([leerParams(), poolDisponible()]);
@@ -33,7 +35,7 @@ export const GET = manejar(async () => {
 
 export const PUT = manejar(async (req: Request) => {
   const user = await exigirUsuario(["admin"]);
-  const parsed = parametrosSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = parametrosSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi(parsed.error.issues[0]?.message ?? "Parámetros inválidos");
   const p = parsed.data;
   if (p.min_amount_usd > p.max_amount_usd) throw new ErrorApi("El mínimo no puede superar al máximo");
@@ -68,6 +70,7 @@ export const PUT = manejar(async (req: Request) => {
     .from("platform_settings")
     .update({ ...p, updated_at: new Date().toISOString() })
     .eq("id", true);
+  olvidarAjustes();
   sincronizarEnSegundoPlano();
   await auditar(user.id, "settings_updated", "platform_settings", "true", { ...p, tx_hash: r.hash });
   return Response.json({ ok: true, hash: r.hash, link: linkTx(r.hash) });

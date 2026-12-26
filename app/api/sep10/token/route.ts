@@ -6,10 +6,12 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSessionUser, abrirSesionPorWallet, errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { verifyChallenge } from "@/lib/cadena/sep10";
+import { manejar } from "@/lib/comun/api";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
-  const signedXdr: string | undefined = body?.signedXdr;
+export const POST = manejar(async (req: Request) => {
+  const body = (await leerJson(req)) as Record<string, unknown> | null;
+  const signedXdr = typeof body?.signedXdr === "string" ? body.signedXdr : undefined;
   if (!signedXdr) return errorJson("Falta la transacción firmada", 400);
 
   let address: string;
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
     }
     profileId = sesion.id;
   } else {
-    const fullName: string | undefined = typeof body?.fullName === "string" ? body.fullName : undefined;
+    const fullName = typeof body?.fullName === "string" ? body.fullName : undefined;
     profileId = await abrirSesionPorWallet(address, fullName);
     if (existente && existente.profile_id !== profileId) {
       return errorJson("Esa wallet ya está vinculada a otra cuenta", 409);
@@ -53,4 +55,4 @@ export async function POST(req: Request) {
     if (error) return errorInterno(error);
   }
   return Response.json({ ok: true, address });
-}
+});

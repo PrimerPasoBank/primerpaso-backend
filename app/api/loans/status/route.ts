@@ -1,11 +1,17 @@
 // Estado de préstamos.
 //  GET ?loanId=<id on-chain> → detalle: caché + estado y cotización en vivo
 //                               desde la cadena, cuotas, pagos y garantía.
-//  GET (sin parámetros)      → préstamos del usuario (staff: todos).
+//  GET (sin parámetros)      → los 50 préstamos más recientes del usuario
+//                               (staff: de todos). Cada activo trae su
+//                               cotización de la red: el tope evita cientos
+//                               de consultas a la cadena en un solo pedido.
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi } from "@/lib/comun/api";
 import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aUsdc, cotizarPago, leerPrestamo } from "@/lib/cadena/soroban";
+import { mapearConTope } from "@/lib/comun/paralelo";
+
+const MAXIMO_LISTA = 50;
 
 /** Cotización en USDC (número) para el cliente. */
 async function cotizacion(onchainId: number) {
@@ -30,20 +36,21 @@ export const GET = manejar(async (req: Request) => {
   const loanId = new URL(req.url).searchParams.get("loanId");
 
   if (!loanId) {
-    let q = db.from("loans").select("*").eq("loan_contract_id", LOAN_ID).order("onchain_loan_id", { ascending: false });
+    let q = db.from("loans").select("*").eq("loan_contract_id", LOAN_ID).order("onchain_loan_id", { ascending: false }).limit(MAXIMO_LISTA);
     if (!user.esStaff) {
       const filtros = [`student_id.eq.${user.id}`];
       if (user.wallet) filtros.push(`depositor_address.eq.${user.wallet}`);
       // También los préstamos que respalda.
-      const { data: apps } = await db.from("loan_applications").select("id").eq("guarantor_id", user.id);
+      const { data: apps } = await db.from("loan_applications").select("id").eq("guarantor_id", user.id).order("created_at", { ascending: false }).limit(MAXIMO_LISTA);
       if (apps?.length) filtros.push(`application_id.in.(${apps.map((a) => a.id).join(",")})`);
       q = q.or(filtros.join(","));
     }
     const { data, error } = await q;
     if (error) throw new ErrorApi(error.message, 500);
-    const prestamos = await Promise.all(
-      (data ?? []).map(async (l) => ({ ...l, cotizacion: l.status === "active" ? await cotizacion(l.onchain_loan_id) : null })),
-    );
+    const prestamos = await mapearConTope(data ?? [], 8, async (l) => ({
+      ...l,
+      cotizacion: l.status === "active" ? await cotizacion(l.onchain_loan_id) : null,
+    }));
     return Response.json({ prestamos });
   }
 

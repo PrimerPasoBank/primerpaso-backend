@@ -1,22 +1,13 @@
 // Cron del indexador. Protegido con CRON_SECRET:
 //   Authorization: Bearer <CRON_SECRET>
 // (Vercel Cron envía ese header automáticamente si CRON_SECRET está definido.)
-import { timingSafeEqual } from "crypto";
 import { sincronizar } from "@/lib/cadena/indexer";
 import { importarTodas } from "@/lib/pagos/movimientos";
 import { renovarPrestamos, renovarHistoriales } from "@/lib/cadena/renovacion";
-
-function autorizado(req: Request): boolean {
-  const secreto = process.env.CRON_SECRET;
-  const header = req.headers.get("authorization") ?? "";
-  if (!secreto || !header.startsWith("Bearer ")) return false;
-  const a = Buffer.from(header.slice(7));
-  const b = Buffer.from(secreto);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
+import { cronAutorizado } from "@/lib/seguridad/cron";
 
 async function correr(req: Request) {
-  if (!autorizado(req)) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (!cronAutorizado(req)) return Response.json({ error: "No autorizado" }, { status: 401 });
   try {
     const r = await sincronizar();
     if (r.ocupado) return Response.json({ ok: true, ...r }, { status: 202 });

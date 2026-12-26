@@ -12,6 +12,29 @@ export type Contexto = {
   garantias: Map<string, string>;
 };
 
+/** Una fila de movimientos_de: el movimiento con lo que se sabe de su transacción. */
+export type FilaConContexto = {
+  tx_hash: string;
+  envio_nombre: string | null;
+  envio_nota: string | null;
+  hay_envio: boolean;
+  es_apertura: boolean;
+  es_cuota: boolean;
+  garantia_tipo: string | null;
+};
+
+/** El contexto que usa `titulo`, armado con las filas que ya lo traen. */
+export function contextoDe(filas: FilaConContexto[]): Contexto {
+  const c: Contexto = { envios: new Map(), aperturas: new Set(), cuotas: new Set(), garantias: new Map() };
+  for (const f of filas) {
+    if (f.hay_envio) c.envios.set(f.tx_hash, { nombre: f.envio_nombre ?? "Otra persona", nota: f.envio_nota });
+    if (f.es_apertura) c.aperturas.add(f.tx_hash);
+    if (f.es_cuota) c.cuotas.add(f.tx_hash);
+    if (f.garantia_tipo) c.garantias.set(f.tx_hash, f.garantia_tipo);
+  }
+  return c;
+}
+
 export function titulo(
   m: { direction: string; counterparty: string | null; tx_hash: string },
   c: Contexto,

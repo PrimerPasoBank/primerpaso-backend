@@ -5,16 +5,25 @@ import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { kycSchema } from "@/lib/seguridad/validation";
+import { manejar } from "@/lib/comun/api";
 
 const MAX_BYTES = 5 * 1024 * 1024;
+/** Dos archivos de 5 MB más los campos: lo máximo que puede pesar un envío válido. */
+const MAX_FORMULARIO = 2 * MAX_BYTES + 64 * 1024;
 const TIPOS = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
-export async function POST(req: Request) {
+export const POST = manejar(async (req: Request) => {
   const user = await getSessionUser();
   if (!user) return errorJson("No autenticado", 401);
   // Solo se envía de nuevo si no hay una en revisión o ya aprobada.
   if (user.kycStatus === "pending") return errorJson("Tu identidad ya está en revisión", 409);
   if (user.kycStatus === "approved") return errorJson("Tu identidad ya fue verificada", 409);
+
+  // formData() lee todo el cuerpo antes de poder mirar los archivos: se
+  // rechaza antes por el largo declarado (los navegadores siempre lo envían).
+  const largo = Number(req.headers.get("content-length") ?? "");
+  if (!largo) return errorJson("Formulario inválido", 411);
+  if (largo > MAX_FORMULARIO) return errorJson("Los archivos pesan demasiado: máximo 5 MB cada uno", 413);
 
   const form = await req.formData().catch(() => null);
   if (!form) return errorJson("Formulario inválido", 400);
@@ -74,4 +83,4 @@ export async function POST(req: Request) {
   await db.from("profiles").update({ document_hash: hash }).eq("id", user.id);
 
   return Response.json({ ok: true, status: "pending" });
-}
+});

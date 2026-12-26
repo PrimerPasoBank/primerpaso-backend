@@ -1,0 +1,77 @@
+# API de crédito en la app
+
+Lo que la app y la web necesitan para la pestaña Crédito y el Inicio (E6). El
+resto del crédito (préstamos, pagos, garantía) sigue en las rutas de siempre:
+`/api/applications`, `/api/loans/*`, `/api/payments`, `/api/invitations`.
+
+## Elegir garante desde la familia
+
+Un familiar que ya aceptó la familia puede respaldar sin código. El código de
+invitación sigue sirviendo para quien todavía no tiene cuenta.
+
+### Quiénes pueden respaldar
+
+```
+GET /api/familia/garantes
+```
+
+```json
+{
+  "garantes": [
+    { "id": "8f9a2c34-…", "nombre": "Carlos Mamani", "handle": "carlos", "puede": true, "motivo": null },
+    { "id": "1b6d4e2a-…", "nombre": "Sofía Rojas", "handle": "sofia", "puede": false, "motivo": "Primero tiene que verificar su identidad" }
+  ]
+}
+```
+
+Son los miembros activos de mi familia, sin mí. `puede` es `false` si la
+persona no envió su identidad o se la rechazaron; conviene mostrarla
+deshabilitada con el `motivo`.
+
+### Pedir el crédito con ese garante
+
+`POST /api/applications` acepta un campo nuevo, opcional:
+
+```json
+{ "amountUsd": 900, "installments": 6, "purpose": "tuition", "garanteId": "8f9a2c34-…" }
+```
+
+- Con `garanteId`, el garante es ese familiar. Si no puede respaldar, responde
+  `409` con el motivo y no se crea la solicitud (no se usa otro garante a
+  escondidas).
+- Sin `garanteId`, se usa el de la última invitación aceptada, como antes; si no
+  hay, la solicitud queda sin garante.
+- La solicitud guarda de dónde salió el garante en `guarantor_source`:
+  `family` o `invitation` (migración `0019`). `GET /api/applications` lo
+  devuelve.
+- El familiar elegido recibe el aviso `guarantor_chosen` con `por` y `monto`.
+
+Salir de la familia no cambia una solicitud ni un préstamo en curso: el
+garante ya quedó guardado en la solicitud.
+
+## Próxima cuota en el Inicio
+
+`GET /api/cuenta/resumen` trae un campo nuevo:
+
+```json
+{
+  "activa": true,
+  "saldo": "1000000000",
+  "movimientos": [],
+  "proximaCuota": {
+    "prestamoId": "…",
+    "numero": 2,
+    "total": 6,
+    "vence": "2026-12-15T12:00:00Z",
+    "monto": 51.25,
+    "atrasada": false,
+    "dias": 5
+  }
+}
+```
+
+- Es la cuota sin pagar que vence primero entre los préstamos activos.
+- `monto` es capital más interés, en USD con centavos.
+- `dias` son los que faltan, o los que pasaron si `atrasada` es `true`.
+- `null` si no hay préstamos activos o están al día. Si la base falla también
+  llega `null`: la cuota no debe impedir ver el saldo.

@@ -2,10 +2,11 @@
 // cada persona, incluidas las reglas del staff (12 h, sin Google, MFA).
 import { getSessionUser, pasoPendiente, revisarSesionStaff } from "@/lib/seguridad/auth";
 import { exigeMfaStaff } from "@/lib/seguridad/politica-staff";
+import { manejar } from "@/lib/comun/api";
 
 const SIN_CACHE = { "Cache-Control": "no-store" };
 
-export async function GET() {
+export const GET = manejar(async () => {
   const user = await getSessionUser();
   if (!user) return Response.json({ user: null }, { headers: SIN_CACHE });
   const revision = revisarSesionStaff(user);
@@ -14,4 +15,4 @@ export async function GET() {
     { user: { ...user, pasoPendiente: pasoPendiente(user), staff, exigirMfa: exigeMfaStaff() } },
     { headers: SIN_CACHE },
   );
-}
+});

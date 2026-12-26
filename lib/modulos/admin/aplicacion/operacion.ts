@@ -3,7 +3,7 @@
 import "server-only";
 import { ErrorApi } from "@/lib/comun/api";
 import { rpcServer } from "@/lib/cadena/stellar";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseLectura } from "@/lib/supabase/lectura";
 import { saludDelLector, type SaludLector } from "@/lib/modulos/admin/dominio/lector";
 
 export type EstadoOperacion = {
@@ -14,7 +14,7 @@ export type EstadoOperacion = {
 const sinBase = () => new ErrorApi("No pudimos leer el estado de la operación. Intenta de nuevo", 503);
 
 export async function estadoOperacion(ahora = new Date()): Promise<EstadoOperacion> {
-  const db = supabaseAdmin();
+  const db = supabaseLectura();
   const [cursor, pendientes, vencidos, red] = await Promise.all([
     db.from("chain_cursors").select("ledger, updated_at").eq("name", "usdc").maybeSingle(),
     db.from("transfers").select("id", { count: "exact", head: true }).eq("status", "pending"),

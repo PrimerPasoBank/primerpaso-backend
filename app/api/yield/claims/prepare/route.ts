@@ -4,13 +4,14 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { arg, leerReclamoRendimiento, LOAN_ID } from "@/lib/cadena/soroban";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
   if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
-  const parsed = schema.safeParse(await req.json().catch(() => ({})));
+  const parsed = schema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("El identificador del reclamo no es válido");
   const claimId = Number(parsed.data.claimId);
 

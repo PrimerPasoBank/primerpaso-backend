@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ connection: async () => {} }));
 const sesion = vi.fn();
 vi.mock("@/lib/seguridad/auth", () => ({
   getSessionUser: sesion,

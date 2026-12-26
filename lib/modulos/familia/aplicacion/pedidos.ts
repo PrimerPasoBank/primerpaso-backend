@@ -82,7 +82,12 @@ export async function pedirDinero(
 
 export async function misPedidos(user: Usuario, ahora = new Date()): Promise<MisPedidos> {
   const [recibidos, enviados] = await Promise.all([pedidosPara(user.id), pedidosDe(user.id)]);
-  const quien = await perfiles([...recibidos, ...enviados].flatMap((c) => [c.collector_id, ...(c.payer_id ? [c.payer_id] : [])]));
+  const todos = [...recibidos, ...enviados];
+  // Los nombres llegan con cada pedido; solo se buscan aparte los que falten.
+  const quien = new Map<string, PerfilCorto>();
+  for (const c of todos) for (const p of [c.de, c.para]) if (p) quien.set(p.id, p);
+  const faltan = todos.flatMap((c) => [c.collector_id, ...(c.payer_id ? [c.payer_id] : [])]).filter((id) => !quien.has(id));
+  if (faltan.length) for (const [id, p] of await perfiles(faltan)) quien.set(id, p);
   return { recibidos: recibidos.map((c) => visible(c, quien, ahora)), enviados: enviados.map((c) => visible(c, quien, ahora)) };
 }
 

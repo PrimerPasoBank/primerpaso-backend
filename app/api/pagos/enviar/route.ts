@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { ErrorApi, exigirClienteActivo, manejar } from "@/lib/comun/api";
 import { enviar, enviarConPasskey } from "@/lib/pagos/transferencias";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 const b64url = z.string().regex(/^[A-Za-z0-9_-]+$/).max(10_000);
 const schema = z.union([
@@ -16,7 +17,7 @@ const schema = z.union([
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
-  const parsed = schema.safeParse(await req.json().catch(() => ({})));
+  const parsed = schema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Falta la confirmación del envío");
   const d = parsed.data;
   if ("signedXdr" in d) return Response.json(await enviar(user, d));

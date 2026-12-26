@@ -7,10 +7,11 @@ import { LOAN_ID } from "@/lib/cadena/soroban";
 import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { confirmarPreparada } from "@/lib/cadena/transacciones";
+import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
-  const body = await req.json().catch(() => ({}));
+  const body = await leerJson(req);
   const parsed = pasoPrestamoSchema.safeParse(body);
   const firmada = firmaDe(body);
   if (!parsed.success || !firmada || !user.wallet) throw new ErrorApi("Falta la confirmación de la operación");

@@ -5,12 +5,13 @@ import { supabaseServidor } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { errorJson } from "@/lib/seguridad/auth";
 import { limitarAuth } from "@/lib/seguridad/limite";
-import { auditarIngresoStaff } from "@/lib/comun/api";
+import { auditarIngresoStaff, manejar } from "@/lib/comun/api";
 import { ipDe } from "@/lib/seguridad/peticion";
 import { pedirCodigoSchema, verificarCodigoSchema } from "@/lib/seguridad/validation";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+export const POST = manejar(async (req: Request) => {
+  const body = (await leerJson(req)) as Record<string, unknown> | null;
   // Frena también el adivinar códigos de 6 dígitos.
   const limite = await limitarAuth(req, "verify-email", body?.email);
   if (limite) return limite;
@@ -48,4 +49,4 @@ export async function POST(req: Request) {
   }
   await auditarIngresoStaff(data.user.id, "codigo", ipDe(req));
   return respuestaDeIngreso(req, data.session);
-}
+});

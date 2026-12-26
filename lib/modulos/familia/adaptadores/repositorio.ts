@@ -12,6 +12,19 @@ const sinBase = () => new ErrorApi("No pudimos consultar tu familia. Intenta de 
 export type Familia = { id: string; nombre: string; creada: string };
 export type PerfilCorto = { id: string; nombre: string; handle: string | null };
 
+type FilaPerfil = { id: string; full_name: string | null; handle: string | null };
+const corto = (p: FilaPerfil): PerfilCorto => ({ id: p.id, nombre: p.full_name?.trim() || `@${p.handle ?? "alguien"}`, handle: p.handle });
+
+/** Pedido con quién lo hizo y a quién: vienen en la misma consulta (join), sin un viaje más. */
+export type PedidoConPerfiles = Cobro & { de?: PerfilCorto | null; para?: PerfilCorto | null };
+
+const CAMPOS_PEDIDO =
+  "*, de:profiles!payment_requests_collector_id_fkey(id, full_name, handle), para:profiles!payment_requests_payer_id_fkey(id, full_name, handle)";
+
+type FilaPedido = Cobro & { de: FilaPerfil | null; para: FilaPerfil | null };
+const conPerfiles = (filas: FilaPedido[]): PedidoConPerfiles[] =>
+  filas.map((f) => ({ ...f, de: f.de ? corto(f.de) : null, para: f.para ? corto(f.para) : null }));
+
 /** La familia en la que la persona está activa, o null. */
 export async function familiaDe(perfilId: string): Promise<Familia | null> {
   const db = supabaseAdmin();
@@ -58,7 +71,7 @@ export async function perfiles(ids: string[]): Promise<Map<string, PerfilCorto>>
   if (!ids.length) return r;
   const { data, error } = await supabaseAdmin().from("profiles").select("id, full_name, handle").in("id", [...new Set(ids)]);
   if (error) throw sinBase();
-  for (const p of data) r.set(p.id, { id: p.id, nombre: p.full_name?.trim() || `@${p.handle ?? "alguien"}`, handle: p.handle });
+  for (const p of data) r.set(p.id, corto(p));
   return r;
 }
 
@@ -119,28 +132,28 @@ export async function salir(familiaId: string, perfilId: string): Promise<string
 }
 
 /** Pedidos de dinero que recibió la persona, del más nuevo al más viejo. */
-export async function pedidosPara(pagadorId: string, limite = 30): Promise<Cobro[]> {
+export async function pedidosPara(pagadorId: string, limite = 30): Promise<PedidoConPerfiles[]> {
   const { data, error } = await supabaseAdmin()
     .from("payment_requests")
-    .select("*")
+    .select(CAMPOS_PEDIDO)
     .eq("payer_id", pagadorId)
     .order("created_at", { ascending: false })
     .limit(limite);
   if (error) throw sinBase();
-  return data;
+  return conPerfiles(data as unknown as FilaPedido[]);
 }
 
 /** Pedidos de dinero que hizo la persona (cobros con destinatario). */
-export async function pedidosDe(cobradorId: string, limite = 30): Promise<Cobro[]> {
+export async function pedidosDe(cobradorId: string, limite = 30): Promise<PedidoConPerfiles[]> {
   const { data, error } = await supabaseAdmin()
     .from("payment_requests")
-    .select("*")
+    .select(CAMPOS_PEDIDO)
     .eq("collector_id", cobradorId)
     .not("payer_id", "is", null)
     .order("created_at", { ascending: false })
     .limit(limite);
   if (error) throw sinBase();
-  return data;
+  return conPerfiles(data as unknown as FilaPedido[]);
 }
 
 /** Pedidos abiertos y sin vencer que hizo la persona. */

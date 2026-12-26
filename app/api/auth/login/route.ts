@@ -5,11 +5,12 @@ import { loginSchema } from "@/lib/seguridad/validation";
 import { verificarCaptcha } from "@/lib/seguridad/turnstile";
 import { ipDe } from "@/lib/seguridad/peticion";
 import { limitarAuth } from "@/lib/seguridad/limite";
-import { auditarIngresoStaff } from "@/lib/comun/api";
+import { auditarIngresoStaff, manejar } from "@/lib/comun/api";
 import { respuestaDeIngreso } from "@/lib/seguridad/cliente-http";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => null);
+export const POST = manejar(async (req: Request) => {
+  const body = (await leerJson(req, null)) as Record<string, unknown> | null;
   const limite = await limitarAuth(req, "login", body?.email);
   if (limite) return limite;
   const parsed = loginSchema.safeParse(body);
@@ -30,4 +31,4 @@ export async function POST(req: Request) {
   }
   await auditarIngresoStaff(data.user.id, "password", ipDe(req));
   return respuestaDeIngreso(req, data.session);
-}
+});
