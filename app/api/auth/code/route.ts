@@ -6,9 +6,11 @@ import { pedirCodigoSchema } from "@/lib/seguridad/validation";
 import { verificarCaptcha } from "@/lib/seguridad/turnstile";
 import { ipDe } from "@/lib/seguridad/peticion";
 import { limitarAuth } from "@/lib/seguridad/limite";
+import { manejar } from "@/lib/comun/api";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
-  const body = await req.json().catch(() => null);
+export const POST = manejar(async (req: Request) => {
+  const body = (await leerJson(req, null)) as Record<string, unknown> | null;
   const limite = await limitarAuth(req, "code", body?.email);
   if (limite) return limite;
   const parsed = pedirCodigoSchema.safeParse(body);
@@ -28,4 +30,4 @@ export async function POST(req: Request) {
     return errorJson("No encontramos una cuenta con ese email.", 404);
   }
   return Response.json({ ok: true });
-}
+});
