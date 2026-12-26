@@ -13,7 +13,8 @@ export const GET = manejar(async () => {
     .from("guarantor_invitations")
     .select("code, guarantor_email, status, expires_at, created_at, guarantor:profiles!guarantor_invitations_guarantor_id_fkey(full_name)")
     .eq("student_id", user.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(20);
   if (error) return errorInterno(error);
   return Response.json({ invitaciones: data });
 });
