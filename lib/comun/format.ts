@@ -26,3 +26,19 @@ export function cortarDir(addr: string): string {
   if (!addr || addr.length < 12) return addr;
   return `${addr.slice(0, 6)}…${addr.slice(-6)}`;
 }
+
+const STROOPS_POR_CENTAVO = 100_000n;
+
+/**
+ * Monto para mostrar a la persona: "$ 1.234,50". Exacto (bigint) y
+ * redondeado hacia arriba al centavo: si dice "te faltan $ 3,21", con eso
+ * alcanza.
+ */
+export function dinero(stroops: bigint | string | number): string {
+  const n = BigInt(stroops);
+  const abs = n < 0n ? -n : n;
+  const centavos = (abs + STROOPS_POR_CENTAVO - 1n) / STROOPS_POR_CENTAVO;
+  const entero = String(centavos / 100n).replace(/\B(?=(\d{3})+$)/g, ".");
+  const resto = String(centavos % 100n).padStart(2, "0");
+  return `${n < 0n ? "-" : ""}$ ${entero},${resto}`;
+}
