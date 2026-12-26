@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi } from "@/lib/comun/api";
 import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aUsdc, cotizarPago, leerPrestamo } from "@/lib/cadena/soroban";
+import { mapearConTope } from "@/lib/comun/paralelo";
 
 const MAXIMO_LISTA = 50;
 
@@ -46,9 +47,10 @@ export const GET = manejar(async (req: Request) => {
     }
     const { data, error } = await q;
     if (error) throw new ErrorApi(error.message, 500);
-    const prestamos = await Promise.all(
-      (data ?? []).map(async (l) => ({ ...l, cotizacion: l.status === "active" ? await cotizacion(l.onchain_loan_id) : null })),
-    );
+    const prestamos = await mapearConTope(data ?? [], 8, async (l) => ({
+      ...l,
+      cotizacion: l.status === "active" ? await cotizacion(l.onchain_loan_id) : null,
+    }));
     return Response.json({ prestamos });
   }
 
