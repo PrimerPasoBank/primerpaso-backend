@@ -7,6 +7,7 @@ const inicial = () => ({
   cobros: [] as Cobro[],
   avisos: [] as [string, string, unknown][],
   miembros: ["ana", "carlos"],
+  busquedas: [] as string[][],
 });
 const m = inicial();
 
@@ -35,7 +36,10 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   pedidosAbiertos: async (id: string) => m.cobros.filter((c) => c.collector_id === id && c.status === "open").length,
   pedidosPara: async (id: string) => m.cobros.filter((c) => c.payer_id === id),
   pedidosDe: async (id: string) => m.cobros.filter((c) => c.collector_id === id),
-  perfiles: async (ids: string[]) => new Map(ids.map((id) => [id, { id, nombre: id.toUpperCase(), handle: id }])),
+  perfiles: async (ids: string[]) => {
+    m.busquedas.push(ids);
+    return new Map(ids.map((id) => [id, { id, nombre: id.toUpperCase(), handle: id }]));
+  },
   rechazar: async (id: string, pagador: string) => {
     const c = m.cobros.find((x) => x.id === id && x.payer_id === pagador && x.status === "open");
     if (c) c.status = "declined";
@@ -88,5 +92,16 @@ describe("ver y rechazar", () => {
     expect((await misPedidos(ana, AHORA)).recibidos[0].estado).toBe("rechazado");
     expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana" }]]);
     await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya no está abierto");
+  });
+
+  it("usa los nombres que llegan con cada pedido y no los busca aparte", async () => {
+    await pedirDinero(carlos, pasaje, AHORA);
+    const c = m.cobros[m.cobros.length - 1] as Cobro & { de?: unknown; para?: unknown };
+    c.de = { id: "carlos", nombre: "Carlos Mamani", handle: "carlos" };
+    c.para = { id: "ana", nombre: "Ana Rojas", handle: "ana" };
+    m.busquedas = [];
+    const r = await misPedidos(ana, AHORA);
+    expect(r.recibidos.at(-1)).toMatchObject({ de: { nombre: "Carlos Mamani" }, para: { nombre: "Ana Rojas" } });
+    expect(m.busquedas).toEqual([]);
   });
 });
