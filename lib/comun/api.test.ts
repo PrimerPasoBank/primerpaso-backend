@@ -61,6 +61,13 @@ describe("manejar", () => {
     expect(await r.json()).toEqual({ error: "El monto supera el 80% de la garantía." });
   });
 
+  it("un error de contrato sin traducción ni los de la red muestran su número o su jerga", async () => {
+    for (const crudo of ["HostError: Error(Contract, #99)", "trustline entry is missing", "Account not found", "algo raro"]) {
+      const { error } = await (await responder(new ErrorContrato(crudo))).json();
+      expect(error).not.toMatch(/#\d|contrato|trustline|USDC|simular|red/i);
+    }
+  });
+
   it("conserva el código para que el cliente reaccione", async () => {
     const r = await responder(new ErrorApi("Verifica tu código", 403, "MFA_REQUERIDO"));
     expect(await r.json()).toEqual({ error: "Verifica tu código", codigo: "MFA_REQUERIDO" });
