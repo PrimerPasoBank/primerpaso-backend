@@ -47,7 +47,7 @@ export const POST = manejar(async (req: Request) => {
   const { loanId } = parsed.data;
 
   const q = await cotizarPago(loanId);
-  if (!q) throw new ErrorApi("El préstamo no está activo");
+  if (!q) throw new ErrorApi("Este crédito ya no está activo: no tiene cuotas por pagar");
   if (!q.liquidatable) throw new ErrorApi("El préstamo aún no está en mora o la gracia no terminó");
 
   // Firma la llave del operador (el contrato acepta admin u operator): la

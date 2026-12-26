@@ -25,12 +25,12 @@ export const POST = manejar(async (req: Request) => {
     .eq("loan_contract_id", LOAN_ID)
     .eq("onchain_loan_id", loanId)
     .maybeSingle();
-  if (!loan) throw new ErrorApi("Préstamo no encontrado", 404);
-  if (!(await puedeVerPrestamo(loan, user))) throw new ErrorApi("No tienes acceso a este préstamo", 403);
-  if (loan.status !== "active") throw new ErrorApi("El préstamo no está activo");
+  if (!loan) throw new ErrorApi("No encontramos ese crédito", 404);
+  if (!(await puedeVerPrestamo(loan, user))) throw new ErrorApi("Este crédito no es tuyo", 403);
+  if (loan.status !== "active") throw new ErrorApi("Este crédito ya no está activo: no tiene cuotas por pagar");
 
   const q = await cotizarPago(loanId);
-  if (!q) throw new ErrorApi("No se pudo cotizar el préstamo", 502);
+  if (!q) throw new ErrorApi("No pudimos calcular tu cuota. Intenta de nuevo en un momento", 502);
   const capital = principalUsd !== undefined ? aStroops(principalUsd) : q.next_installment_principal;
   const interes = interestUsd !== undefined ? aStroops(interestUsd) : q.interest_due;
   if (capital + interes <= BigInt(0)) throw new ErrorApi("No hay nada que pagar");

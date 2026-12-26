@@ -60,8 +60,8 @@ export const GET = manejar(async (req: Request) => {
     .eq("loan_contract_id", LOAN_ID)
     .eq("onchain_loan_id", Number(loanId))
     .maybeSingle();
-  if (!loan) throw new ErrorApi("Préstamo no encontrado", 404);
-  if (!(await puedeVerPrestamo(loan, user))) throw new ErrorApi("No tienes acceso a este préstamo", 403);
+  if (!loan) throw new ErrorApi("No encontramos ese crédito", 404);
+  if (!(await puedeVerPrestamo(loan, user))) throw new ErrorApi("Este crédito no es tuyo", 403);
 
   const [onchain, cot, cuotas, pagos, garantia, reclamos] = await Promise.all([
     leerPrestamo(loan.onchain_loan_id),
