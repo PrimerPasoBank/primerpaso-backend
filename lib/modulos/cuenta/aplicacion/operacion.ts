@@ -114,12 +114,15 @@ export async function operacionFirmada(
 }
 
 /** Esquema común para las rutas: transacción firmada o firma de passkey. */
-export function firmaDe(body: { signedXdr?: string; desafio?: string; asercion?: unknown }): OperacionFirmada | null {
-  if (body.signedXdr) return { signedXdr: body.signedXdr };
-  const a = body.asercion as Record<string, unknown> | undefined;
-  const ok = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_-]+$/.test(v) && v.length <= 10_000;
-  if (body.desafio && ok(body.desafio) && a && ok(a.authenticatorData) && ok(a.clientDataJSON) && ok(a.signature)) {
-    return { desafio: body.desafio, asercion: a as { authenticatorData: string; clientDataJSON: string; signature: string } };
+export function firmaDe(cuerpo: unknown): OperacionFirmada | null {
+  if (!cuerpo || typeof cuerpo !== "object") return null;
+  const body = cuerpo as { signedXdr?: unknown; desafio?: unknown; asercion?: unknown };
+  // El XDR firmado es base64; cualquier otra cosa (un número, un objeto) no se acepta.
+  if (typeof body.signedXdr === "string" && body.signedXdr) return { signedXdr: body.signedXdr };
+  const a = body.asercion && typeof body.asercion === "object" ? (body.asercion as Record<string, unknown>) : undefined;
+  const ok = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]+$/.test(v) && v.length <= 10_000;
+  if (ok(body.desafio) && a && ok(a.authenticatorData) && ok(a.clientDataJSON) && ok(a.signature)) {
+    return { desafio: body.desafio, asercion: { authenticatorData: a.authenticatorData, clientDataJSON: a.clientDataJSON, signature: a.signature } };
   }
   return null;
 }
