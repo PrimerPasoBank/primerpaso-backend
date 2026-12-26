@@ -6,6 +6,7 @@ import { getSessionUser, revisarSesionStaff, type Rol, type Usuario } from "@/li
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/database.types";
 import { ErrorApi } from "@/lib/comun/errores";
+import { conTiempos, serverTiming } from "@/lib/comun/tiempos";
 
 export { ErrorApi };
 
@@ -47,26 +48,47 @@ export async function exigirClienteActivo(): Promise<Usuario> {
   return user;
 }
 
-/** Envuelve un handler: convierte errores en respuestas JSON. */
+/** Pone la cabecera Server-Timing; si la respuesta no se deja cambiar, la devuelve igual. */
+function conCabeceraDeTiempos(res: Response, valor: string): Response {
+  if (!valor) return res;
+  try {
+    res.headers.set("Server-Timing", valor);
+    return res;
+  } catch {
+    const copia = new Response(res.body, res);
+    copia.headers.set("Server-Timing", valor);
+    return copia;
+  }
+}
+
+/**
+ * Envuelve un handler: convierte errores en respuestas JSON y agrega los
+ * tiempos por fase (Server-Timing) para medir dónde se va cada pedido.
+ */
 export function manejar<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     // Siempre dinámica (sesión, cadena en vivo). Va fuera del try: durante el
     // build Next la usa para saltar el prerender y no debe atraparse.
     await connection();
-    try {
-      return await fn(...args);
-    } catch (e) {
-      // Solo ErrorApi lleva un mensaje para el usuario. Todo lo demás (la base,
-      // la red, un bug) es interno: su texto puede mostrar tablas o columnas,
-      // así que queda en el registro y se responde un mensaje genérico. Un
-      // ErrorApi 500 también se trata como interno.
-      const status = e instanceof ErrorApi ? e.status : 500;
-      const interno = status === 500;
-      const mensaje = interno ? "Ocurrió un error. Intenta de nuevo en un momento" : (e as ErrorApi).message;
-      if (interno) console.error("[api]", e);
-      const codigo = e instanceof ErrorApi ? e.codigo : undefined;
-      return Response.json(codigo ? { error: mensaje, codigo } : { error: mensaje }, { status });
-    }
+    const inicio = performance.now();
+    const { resultado, fases } = conTiempos(async () => {
+      try {
+        return await fn(...args);
+      } catch (e) {
+        // Solo ErrorApi lleva un mensaje para el usuario. Todo lo demás (la base,
+        // la red, un bug) es interno: su texto puede mostrar tablas o columnas,
+        // así que queda en el registro y se responde un mensaje genérico. Un
+        // ErrorApi 500 también se trata como interno.
+        const status = e instanceof ErrorApi ? e.status : 500;
+        const interno = status === 500;
+        const mensaje = interno ? "Ocurrió un error. Intenta de nuevo en un momento" : (e as ErrorApi).message;
+        if (interno) console.error("[api]", e);
+        const codigo = e instanceof ErrorApi ? e.codigo : undefined;
+        return Response.json(codigo ? { error: mensaje, codigo } : { error: mensaje }, { status });
+      }
+    });
+    const res = await resultado;
+    return conCabeceraDeTiempos(res, serverTiming(fases, performance.now() - inicio));
   };
 }
 

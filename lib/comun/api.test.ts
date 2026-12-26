@@ -14,6 +14,25 @@ const { ErrorContrato } = await import("@/lib/cadena/soroban");
 const responder = (e: unknown) => manejar(async () => { throw e; })();
 
 describe("manejar", () => {
+  it("agrega los tiempos por fase en Server-Timing, también en los errores", async () => {
+    const { medir } = await import("@/lib/comun/tiempos");
+    const ok = await manejar(async () => {
+      await medir("db", async () => {});
+      return Response.json({ ok: true });
+    })();
+    expect(ok.headers.get("Server-Timing")).toMatch(/^db;dur=[\d.]+, total;dur=[\d.]+$/);
+    const malo = await responder(new ErrorApi("No encontramos ese usuario", 404));
+    expect(malo.headers.get("Server-Timing")).toMatch(/^total;dur=/);
+  });
+
+  it("una respuesta con cabeceras inmutables se devuelve igual, con sus datos", async () => {
+    const original = Response.redirect("http://x/otra", 302);
+    const r = await manejar(async () => original)();
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location")).toBe("http://x/otra");
+    expect(r.headers.get("Server-Timing")).toMatch(/total;dur=/);
+  });
+
   it("un error interno (500) no le muestra al usuario el texto de la base", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const r = await responder(new ErrorApi('relation "transfers" column "unsigned_xdr" does not exist', 500));
