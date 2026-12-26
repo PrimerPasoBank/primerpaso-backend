@@ -19,7 +19,7 @@ export const POST = manejar(async (req: Request) => {
 
   if (body?.resend) {
     const p = pedirCodigoSchema.safeParse(body);
-    if (!p.success) return errorJson("Email inválido", 400);
+    if (!p.success) return errorJson("Revisa tu correo: debe verse como nombre@ejemplo.com", 400);
     const { error } = await supabase.auth.resend({ type: "signup", email: p.data.email });
     if (error) {
       console.error("[verify-email]", error);
@@ -29,14 +29,14 @@ export const POST = manejar(async (req: Request) => {
   }
 
   const parsed = verificarCodigoSchema.safeParse(body);
-  if (!parsed.success) return errorJson("El código debe tener 6 dígitos", 400);
+  if (!parsed.success) return errorJson("El código tiene 6 números. Revisa el último correo que te enviamos", 400);
 
   const { data, error } = await supabase.auth.verifyOtp({
     email: parsed.data.email,
     token: parsed.data.code,
     type: "email",
   });
-  if (error || !data.user) return errorJson("Código inválido o expirado", 400);
+  if (error || !data.user) return errorJson("Ese código no sirve o ya venció. Pide uno nuevo y usa el último que llegue", 400);
 
   // Asegura el perfil (si no lo creó un trigger de la base).
   const fullName = (data.user.user_metadata?.full_name as string | undefined) ?? null;

@@ -22,7 +22,7 @@ export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
 
   const parsed = invitacionSchema.safeParse(await leerJson(req));
-  if (!parsed.success) return errorJson("Email inválido", 400);
+  if (!parsed.success) return errorJson("Revisa el correo de tu garante: debe verse como nombre@ejemplo.com", 400);
   if (parsed.data.guarantorEmail === user.email) return errorJson("No puedes ser tu propio garante", 400);
 
   const { data, error } = await supabaseAdmin()
