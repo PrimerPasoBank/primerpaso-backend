@@ -62,29 +62,11 @@ async function leerSesion(): Promise<Usuario | null> {
   if (error || !claims?.sub) return null;
   const id = claims.sub;
 
-  const db = supabaseAdmin();
-  const [perfil, estudiante, kyc, wallet] = await Promise.all([
-    db.from("profiles").select("full_name, handle, role, frozen_at").eq("id", id).maybeSingle(),
-    db.from("student_profiles").select("*").eq("profile_id", id).maybeSingle(),
-    db
-      .from("kyc_submissions")
-      .select("status, rejection_reason")
-      .eq("profile_id", id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    db
-      .from("wallets")
-      .select("address")
-      .eq("profile_id", id)
-      .eq("is_primary", true)
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const datos = await datosDeSesion(id);
+  const { perfil } = datos;
 
   // Sin perfil confirmado no se sabe si es del equipo: mejor fallar que adivinar.
-  if (perfil.error) throw new ErrorApi("No se pudo leer tu cuenta. Intenta de nuevo.", 503);
-  const role: Rol = perfil.data?.role ?? "personal";
+  const role: Rol = perfil?.role ?? "personal";
   const esStaff = role === "operator" || role === "admin";
 
   let mfaConfigurado = false;
@@ -103,18 +85,52 @@ async function leerSesion(): Promise<Usuario | null> {
   return {
     id,
     email: claims.email ?? "",
-    fullName: perfil.data?.full_name ?? metadatos?.full_name ?? null,
-    handle: perfil.data?.handle ?? null,
+    fullName: perfil?.full_name ?? metadatos?.full_name ?? null,
+    handle: perfil?.handle ?? null,
     role,
     esStaff,
-    estudiante: estudiante.data ?? null,
-    kycStatus: kyc.data?.status ?? null,
-    kycMotivo: kyc.data?.status === "rejected" ? (kyc.data.rejection_reason ?? null) : null,
-    wallet: wallet.data?.address ?? null,
+    estudiante: datos.estudiante,
+    kycStatus: datos.kyc?.status ?? null,
+    kycMotivo: datos.kyc?.status === "rejected" ? (datos.kyc.rejection_reason ?? null) : null,
+    wallet: datos.wallet,
     sesion: { aal: claims.aal ?? null, metodos: Array.isArray(claims.amr) ? (claims.amr as SesionAuth["metodos"]) : [] },
     mfaConfigurado,
-    congelada: Boolean(perfil.data?.frozen_at),
+    congelada: Boolean(perfil?.frozen_at),
   };
+}
+
+type DatosSesion = {
+  perfil: { full_name: string | null; handle: string | null; role: Rol; frozen_at: string | null } | null;
+  estudiante: Tables<"student_profiles"> | null;
+  kyc: { status: Enums<"kyc_status">; rejection_reason: string | null } | null;
+  wallet: string | null;
+};
+
+const SIN_CUENTA = () => new ErrorApi("No se pudo leer tu cuenta. Intenta de nuevo.", 503);
+
+/**
+ * Perfil, datos de estudiante, último KYC y wallet en un solo viaje a la base
+ * (función sesion_de, migración 0020). Si la base todavía no tiene la función
+ * (se despliega el código antes que la migración), se leen por partes.
+ */
+async function datosDeSesion(id: string): Promise<DatosSesion> {
+  const { data, error } = await supabaseAdmin().rpc("sesion_de", { p_id: id });
+  if (!error) return data as DatosSesion;
+  if (error.code === "PGRST202") return datosPorPartes(id);
+  // Sin perfil confirmado no se sabe si es del equipo: mejor fallar que adivinar.
+  throw SIN_CUENTA();
+}
+
+async function datosPorPartes(id: string): Promise<DatosSesion> {
+  const db = supabaseAdmin();
+  const [perfil, estudiante, kyc, wallet] = await Promise.all([
+    db.from("profiles").select("full_name, handle, role, frozen_at").eq("id", id).maybeSingle(),
+    db.from("student_profiles").select("*").eq("profile_id", id).maybeSingle(),
+    db.from("kyc_submissions").select("status, rejection_reason").eq("profile_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("wallets").select("address").eq("profile_id", id).eq("is_primary", true).limit(1).maybeSingle(),
+  ]);
+  if (perfil.error) throw SIN_CUENTA();
+  return { perfil: perfil.data, estudiante: estudiante.data ?? null, kyc: kyc.data ?? null, wallet: wallet.data?.address ?? null };
 }
 
 /** Reglas del staff aplicadas a la sesión actual (ver lib/politica-staff). */
