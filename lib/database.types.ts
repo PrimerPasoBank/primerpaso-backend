@@ -611,6 +611,7 @@ export type Database = {
           collateral_amount: number;
           created_at: string;
           guarantor_id: string | null;
+          guarantor_source: string | null;
           id: string;
           installments: number;
           purpose: Database["public"]["Enums"]["loan_purpose"];
@@ -629,6 +630,7 @@ export type Database = {
           collateral_amount: number;
           created_at?: string;
           guarantor_id?: string | null;
+          guarantor_source?: string | null;
           id?: string;
           installments: number;
           purpose?: Database["public"]["Enums"]["loan_purpose"];
@@ -646,6 +648,7 @@ export type Database = {
           collateral_amount?: number;
           created_at?: string;
           guarantor_id?: string | null;
+          guarantor_source?: string | null;
           id?: string;
           installments?: number;
           purpose?: Database["public"]["Enums"]["loan_purpose"];
