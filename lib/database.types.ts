@@ -1202,6 +1202,23 @@ export type Database = {
       };
     };
     Functions: {
+      movimientos_de: {
+        Args: { p_perfil: string; p_antes?: string | null; p_limite?: number };
+        Returns: {
+          event_id: string;
+          direction: string;
+          counterparty: string | null;
+          amount_stroops: number;
+          tx_hash: string;
+          occurred_at: string;
+          envio_nombre: string | null;
+          envio_nota: string | null;
+          hay_envio: boolean;
+          es_apertura: boolean;
+          es_cuota: boolean;
+          garantia_tipo: string | null;
+        }[];
+      };
       sesion_de: { Args: { p_id: string }; Returns: Json };
       crear_familia: { Args: { p_perfil: string; p_nombre: string }; Returns: string };
       aceptar_familia: { Args: { p_familia: string; p_perfil: string; p_maximo?: number }; Returns: string };
