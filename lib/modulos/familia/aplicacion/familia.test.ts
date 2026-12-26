@@ -124,7 +124,7 @@ describe("aceptar, rechazar, salir y quitar", () => {
   it("el dueño quita a un miembro (con aviso) o cancela una invitación (sin aviso)", async () => {
     await app.aceptarInvitacion(carlos, "f1");
     m.avisos = [];
-    await expect(app.quitarDeFamilia(carlos, "ana")).rejects.toThrow(/Solo quien administra/);
+    await expect(app.quitarDeFamilia(carlos, "ana")).rejects.toThrow(/Solo quien creó la familia/);
     await app.quitarDeFamilia(ana, "carlos");
     await app.quitarDeFamilia(ana, "luis");
     expect((await app.verFamilia(ana)).familia?.miembros.map((x) => x.id)).toEqual(["ana"]);

@@ -91,7 +91,7 @@ describe("ver y rechazar", () => {
     await rechazarPedido(ana, p.codigo);
     expect((await misPedidos(ana, AHORA)).recibidos[0].estado).toBe("rechazado");
     expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana" }]]);
-    await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya no está abierto");
+    await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya fue pagado o cancelado");
   });
 
   it("usa los nombres que llegan con cada pedido y no los busca aparte", async () => {

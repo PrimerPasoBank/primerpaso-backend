@@ -57,7 +57,7 @@ export async function pedirDinero(
   if (!user.wallet) throw new ErrorApi("Activa tu cuenta para pedir dinero", 409);
   const familia = await familiaDe(user.id);
   const pagador = await buscarPorHandle(d.handle);
-  if (!pagador) throw new ErrorApi("No encontramos ese usuario", 404);
+  if (!pagador) throw new ErrorApi("No encontramos ese usuario. Revisa que esté bien escrito", 404);
   const motivo = motivoParaNoPedir(familia ? await miembrosDe(familia.id) : [], user.id, pagador.id);
   if (motivo) throw new ErrorApi(motivo, 409);
   if ((await pedidosAbiertos(user.id, ahora)) >= MAXIMO_PEDIDOS) {
@@ -94,6 +94,6 @@ export async function misPedidos(user: Usuario, ahora = new Date()): Promise<Mis
 export async function rechazarPedido(user: Usuario, codigo: string): Promise<void> {
   const c = esCodigo(codigo) ? await porCodigo(codigo) : null;
   if (!c || c.payer_id !== user.id) throw new ErrorApi("Este pedido no existe", 404);
-  if (!(await rechazar(c.id, user.id))) throw new ErrorApi("Este pedido ya no está abierto", 409);
+  if (!(await rechazar(c.id, user.id))) throw new ErrorApi("Este pedido ya fue pagado o cancelado", 409);
   await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, por: user.handle ?? null });
 }

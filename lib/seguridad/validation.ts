@@ -61,7 +61,7 @@ export const envioSchema = z.object({
   handle: z.string({ error: "Elige a quién enviar" }).transform((texto, ctx) => {
     const v = validarHandle(texto);
     if (v.ok) return v.handle;
-    ctx.addIssue({ code: "custom", message: "No encontramos ese usuario" });
+    ctx.addIssue({ code: "custom", message: "No encontramos ese usuario. Revisa que esté bien escrito" });
     return z.NEVER;
   }),
   monto: z.string({ error: "Escribe el monto" }).transform((texto, ctx) => {
@@ -111,7 +111,7 @@ export const pagoCobroSchema = z.object({
 const handleDeOtro = z.string({ error: "Escribe el @usuario" }).transform((texto, ctx) => {
   const v = validarHandle(texto.replace(/^@/, ""));
   if (v.ok) return v.handle;
-  ctx.addIssue({ code: "custom", message: "No encontramos ese usuario" });
+  ctx.addIssue({ code: "custom", message: "No encontramos ese usuario. Revisa que esté bien escrito" });
   return z.NEVER;
 });
 

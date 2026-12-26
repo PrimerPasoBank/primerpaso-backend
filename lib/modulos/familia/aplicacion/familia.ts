@@ -98,7 +98,7 @@ export async function crearFamilia(user: Usuario, nombre: string): Promise<MiFam
 export async function invitarAFamilia(user: Usuario, handle: string): Promise<MiFamilia> {
   const { familia, miembros } = await laMia(user);
   const invitado = await buscarPorHandle(handle);
-  if (!invitado) throw new ErrorApi("No encontramos ese usuario", 404);
+  if (!invitado) throw new ErrorApi("No encontramos ese usuario. Revisa que esté bien escrito", 404);
   const motivo = motivoParaNoInvitar(miembros, user.id, invitado.id);
   if (motivo) throw new ErrorApi(motivo, 409);
   if (!(await invitar(familia.id, invitado.id, user.id))) throw new ErrorApi("Ya invitaste a esa persona", 409);

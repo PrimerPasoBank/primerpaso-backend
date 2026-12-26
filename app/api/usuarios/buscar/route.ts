@@ -11,6 +11,6 @@ export const GET = manejar(async (req: Request) => {
   if (limite) return limite;
   const v = validarHandle(new URL(req.url).searchParams.get("handle") ?? "");
   const persona = v.ok ? await buscarPorHandle(v.handle) : null;
-  if (!persona) throw new ErrorApi("No encontramos ese usuario", 404);
+  if (!persona) throw new ErrorApi("No encontramos ese usuario. Revisa que esté bien escrito", 404);
   return Response.json({ usuario: { handle: persona.handle, nombre: persona.nombre, esTuyo: persona.id === user.id } });
 });
