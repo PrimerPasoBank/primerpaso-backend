@@ -121,6 +121,13 @@ esos problemas. `ocupado` informa que ya existe otro indexador; no representa un
 sincronización nueva. El monitor y su destino se configuran en la cuenta del
 hosting; no se crean automáticamente por agregar el workflow de CI.
 
+`/api/cron/limpieza` corre a las 09:30 UTC (05:30 en Bolivia) con el mismo secreto.
+Borra por lotes de 5000, hasta 10 vueltas, lo que ya no sirve: desafíos de passkey
+vencidos, transacciones preparadas sin confirmar de hace más de 7 días, ventanas
+de intentos de más de 1 día, avisos leídos hace más de 90 días y eventos
+procesados hace más de 30. Responde cuánto borró de cada tabla; un 503 indica que
+la base falló a mitad de camino y lo borrado hasta ahí queda borrado.
+
 ## Antes de mainnet
 
 Completar [seguridad.md](seguridad.md), validar backups y restauración, definir responsables de
