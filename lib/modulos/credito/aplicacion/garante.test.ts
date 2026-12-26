@@ -12,13 +12,15 @@ vi.mock("@/lib/comun/api", () => ({ ErrorApi: class extends Error {} }));
 vi.mock("@/lib/modulos/credito/adaptadores/repositorio", () => ({
   identidadDe: async (id: string) => m.identidad.get(id) ?? null,
   garantePorInvitacion: async () => m.invitacion,
+  identidades: async (ids: string[]) => new Map(ids.flatMap((id) => (m.identidad.get(id) ? [[id, m.identidad.get(id)!]] : []))),
 }));
 vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   familiaDe: async (id: string) => (m.miembros.some((x) => x.profile_id === id && x.status === "active") ? { id: "f1" } : null),
   miembrosDe: async () => m.miembros.map((x) => ({ ...x, role: "member", joined_at: null, created_at: "" })),
+  perfiles: async (ids: string[]) => new Map(ids.map((id) => [id, { id, nombre: id.toUpperCase(), handle: id }])),
 }));
 
-const { elegirGarante, garanteDeFamilia } = await import("@/lib/modulos/credito/aplicacion/garante");
+const { elegirGarante, garanteDeFamilia, garantesPosibles } = await import("@/lib/modulos/credito/aplicacion/garante");
 const ana = { id: "ana" } as Usuario;
 
 beforeEach(() => {
@@ -70,5 +72,21 @@ describe("elegir el garante de una solicitud", () => {
   it("un familiar que no puede respaldar no cae a la invitación: se explica", async () => {
     m.invitacion = "rosa";
     await expect(elegirGarante(ana, "luis")).rejects.toThrow(/todavía no aceptó/);
+  });
+});
+
+describe("garantes posibles", () => {
+  it("los miembros activos, menos yo, con si pueden respaldar hoy", async () => {
+    m.miembros.push({ profile_id: "sofia", status: "active" });
+    m.identidad.set("sofia", "rejected");
+    expect(await garantesPosibles(ana)).toEqual([
+      { id: "carlos", nombre: "CARLOS", handle: "carlos", puede: true, motivo: null },
+      { id: "sofia", nombre: "SOFIA", handle: "sofia", puede: false, motivo: "Primero tiene que verificar su identidad" },
+    ]);
+  });
+
+  it("sin familia, ninguno", async () => {
+    m.miembros = [];
+    expect(await garantesPosibles(ana)).toEqual([]);
   });
 });

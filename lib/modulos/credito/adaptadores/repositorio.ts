@@ -52,3 +52,18 @@ export async function garantePorInvitacion(perfilId: string): Promise<string | n
   if (error) throw sinBase();
   return data?.guarantor_id ?? null;
 }
+
+/** Estado de la última verificación de identidad de cada persona. */
+export async function identidades(perfilIds: string[]): Promise<Map<string, string>> {
+  const r = new Map<string, string>();
+  if (!perfilIds.length) return r;
+  const { data, error } = await supabaseAdmin()
+    .from("kyc_submissions")
+    .select("profile_id, status, created_at")
+    .in("profile_id", perfilIds)
+    .order("created_at", { ascending: false });
+  if (error) throw sinBase();
+  // Vienen de la más nueva a la más vieja: la primera de cada persona es la que vale.
+  for (const k of data) if (!r.has(k.profile_id)) r.set(k.profile_id, k.status);
+  return r;
+}
