@@ -12,7 +12,7 @@ const schema = z.object({ claimId: z.string().regex(/^[1-9]\d{0,14}$/) });
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
-  if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   const body = await leerJson(req);
   const parsed = schema.safeParse(body);
   const firmada = firmaDe(body);
