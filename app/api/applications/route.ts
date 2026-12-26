@@ -10,13 +10,18 @@ import { leerPosicion } from "@/lib/cadena/soroban";
 import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mapearConTope } from "@/lib/comun/paralelo";
+
+/** Tope de la lista y de lecturas a la red a la vez (una por solicitud aprobada). */
+const MAXIMO_LISTA = 100;
+const A_LA_VEZ = 8;
 
 const CAMPOS =
   "id, student_id, guarantor_id, guarantor_source, purpose, purpose_detail, amount_usd, collateral_amount, rate_bps, installments, status, rejection_reason, created_at, updated_at, student:profiles!loan_applications_student_id_fkey(full_name), guarantor:profiles!loan_applications_guarantor_id_fkey(full_name)";
 
 export const GET = manejar(async (req: Request) => {
   const user = await exigirUsuario();
-  let q = supabaseAdmin().from("loan_applications").select(CAMPOS).order("created_at", { ascending: false });
+  let q = supabaseAdmin().from("loan_applications").select(CAMPOS).order("created_at", { ascending: false }).limit(MAXIMO_LISTA);
 
   if (!user.esStaff) q = q.or(`student_id.eq.${user.id},guarantor_id.eq.${user.id}`);
   else {
@@ -26,14 +31,12 @@ export const GET = manejar(async (req: Request) => {
   const { data, error } = await q;
   if (error) throw new ErrorApi(error.message, 500);
   // En las aprobadas, ¿ya se depositó la garantía? (posición on-chain abierta)
-  const solicitudes = await Promise.all(
-    (data ?? []).map(async (s) => {
-      if (s.status !== "approved") return { ...s, posicion: null, garantiaDepositada: false };
-      const posicion = await posicionDeSolicitud(s as unknown as Tables<"loan_applications">);
-      const p = posicion ? await leerPosicion(posicion).catch(() => null) : null;
-      return { ...s, posicion, garantiaDepositada: p?.status === "Open" };
-    }),
-  );
+  const solicitudes = await mapearConTope(data ?? [], A_LA_VEZ, async (s) => {
+    if (s.status !== "approved") return { ...s, posicion: null, garantiaDepositada: false };
+    const posicion = await posicionDeSolicitud(s as unknown as Tables<"loan_applications">);
+    const p = posicion ? await leerPosicion(posicion).catch(() => null) : null;
+    return { ...s, posicion, garantiaDepositada: p?.status === "Open" };
+  });
   // Duración de cada cuota, para que el estudiante sepa cuándo paga antes de firmar.
   return Response.json({ solicitudes, periodoSegundos: periodoSegundos() });
 });

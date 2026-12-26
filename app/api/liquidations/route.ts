@@ -8,6 +8,11 @@ import { exigirUsuario, manejar, ErrorApi, auditar, notificar, linkTx } from "@/
 import { LOAN_ID, aUsdc, arg, cotizarPago, ejecutarComoServidor, operatorKeypair } from "@/lib/cadena/soroban";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mapearConTope } from "@/lib/comun/paralelo";
+
+/** Cada préstamo activo se cotiza en la red: tope de lista y de consultas a la vez. */
+const MAXIMO_LISTA = 200;
+const A_LA_VEZ = 8;
 
 export const GET = manejar(async () => {
   await exigirUsuario(["admin"]);
@@ -16,22 +21,21 @@ export const GET = manejar(async () => {
     .select("id, onchain_loan_id, student_id, borrower_address, depositor_address, principal, outstanding, collateral_locked, status, student:profiles!loans_student_id_fkey(full_name)")
     .eq("loan_contract_id", LOAN_ID)
     .eq("status", "active")
-    .order("onchain_loan_id");
+    .order("onchain_loan_id")
+    .limit(MAXIMO_LISTA);
   if (error) throw new ErrorApi(error.message, 500);
 
-  const prestamos = await Promise.all(
-    (data ?? []).map(async (l) => {
-      const q = await cotizarPago(l.onchain_loan_id);
-      return {
-        ...l,
-        enMora: q?.overdue ?? false,
-        liquidable: q?.liquidatable ?? false,
-        vence: q ? new Date(Number(q.next_due_ts) * 1000).toISOString() : null,
-        vencido: q ? aUsdc(q.overdue_amount) : 0,
-        recargo: q ? aUsdc(q.late_fee) : 0,
-      };
-    }),
-  );
+  const prestamos = await mapearConTope(data ?? [], A_LA_VEZ, async (l) => {
+    const q = await cotizarPago(l.onchain_loan_id);
+    return {
+      ...l,
+      enMora: q?.overdue ?? false,
+      liquidable: q?.liquidatable ?? false,
+      vence: q ? new Date(Number(q.next_due_ts) * 1000).toISOString() : null,
+      vencido: q ? aUsdc(q.overdue_amount) : 0,
+      recargo: q ? aUsdc(q.late_fee) : 0,
+    };
+  });
   return Response.json({ prestamos });
 });
 
