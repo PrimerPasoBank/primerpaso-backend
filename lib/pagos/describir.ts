@@ -50,5 +50,7 @@ export function titulo(
   if (garantia) return { titulo: garantia === "deposit" ? "Garantía bloqueada" : "Garantía devuelta", nota: null };
 
   if (!m.counterparty) return { titulo: "Dinero de prueba", nota: null };
-  return { titulo: entra ? "Recibido de otra cuenta" : "Enviado a otra cuenta", nota: cortarDir(m.counterparty) };
+  // Fuera de PrimerPaso no hay nombre: se muestra la cuenta acortada, como en un extracto.
+  const cuenta = cortarDir(m.counterparty);
+  return entra ? { titulo: "Dinero recibido", nota: `De la cuenta ${cuenta}` } : { titulo: "Dinero enviado", nota: `A la cuenta ${cuenta}` };
 }

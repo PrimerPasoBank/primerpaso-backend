@@ -23,7 +23,8 @@ it("el crédito se explica por lo que pasó", () => {
 });
 
 it("lo que llega de fuera muestra la cuenta de origen", () => {
-  expect(t("otra")).toEqual({ titulo: "Recibido de otra cuenta", nota: "GABCDE…MNOPQR" });
+  expect(t("otra")).toEqual({ titulo: "Dinero recibido", nota: "De la cuenta GABCDE…MNOPQR" });
+  expect(t("otra", "out")).toEqual({ titulo: "Dinero enviado", nota: "A la cuenta GABCDE…MNOPQR" });
   expect(t("otra", "in", null).titulo).toBe("Dinero de prueba");
 });
 
