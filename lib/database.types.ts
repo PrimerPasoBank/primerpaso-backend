@@ -1220,6 +1220,7 @@ export type Database = {
         }[];
       };
       sesion_de: { Args: { p_id: string }; Returns: Json };
+      limpiar_datos_viejos: { Args: { p_lote?: number }; Returns: Json };
       crear_familia: { Args: { p_perfil: string; p_nombre: string }; Returns: string };
       aceptar_familia: { Args: { p_familia: string; p_perfil: string; p_maximo?: number }; Returns: string };
       salir_de_familia: { Args: { p_familia: string; p_perfil: string }; Returns: string };
