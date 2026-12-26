@@ -2,13 +2,15 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { universidadSchema } from "@/lib/seguridad/validation";
+import { manejar } from "@/lib/comun/api";
+import { leerJson } from "@/lib/comun/cuerpo";
 
-export async function POST(req: Request) {
+export const POST = manejar(async (req: Request) => {
   const user = await getSessionUser();
   if (!user) return errorJson("No autenticado", 401);
   if (user.esStaff) return errorJson("Esta acción es solo para clientes", 403);
 
-  const parsed = universidadSchema.safeParse(await req.json().catch(() => ({})));
+  const parsed = universidadSchema.safeParse(await leerJson(req));
   if (!parsed.success) {
     return Response.json(
       { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
@@ -30,4 +32,4 @@ export async function POST(req: Request) {
     );
   if (error) return errorInterno(error);
   return Response.json({ ok: true });
-}
+});
