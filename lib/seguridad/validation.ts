@@ -176,6 +176,8 @@ export const solicitudSchema = z.object({
   installments: z.coerce.number().int().min(1, "Mínimo 1 cuota"),
   purpose: z.enum(["tuition", "laptop", "course", "materials", "other"]),
   purposeDetail: z.string().trim().max(300).optional(),
+  /** Garante elegido desde la familia. Sin él, se usa la invitación aceptada, si hay. */
+  garanteId: z.uuid("Elige de nuevo a tu garante").optional(),
 });
 
 /** Decisión del operador sobre una solicitud o un KYC. */
