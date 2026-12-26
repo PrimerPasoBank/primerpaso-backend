@@ -20,7 +20,10 @@ export const POST = manejar(async (req: Request) => {
     return Response.json({ ok: true, hash, link: linkTx(hash) });
   }
   const r = await op.enviar();
-  if (!r.ok) throw new ErrorApi(`El pago falló (${r.detail ?? "sin detalle"})`, 502);
+  if (!r.ok) {
+    console.error("[payments/submit] La red rechazó el pago de la cuota", r.detail);
+    throw new ErrorApi("La red no aceptó el pago y tu dinero sigue en tu cuenta. Intenta de nuevo en un momento", 502);
+  }
   await confirmarPreparada(op.clave, { hash: r.hash ?? null });
 
   await auditar(user.id, "payment_submitted", "loan", String(parsed.data.loanId), { tx_hash: r.hash });

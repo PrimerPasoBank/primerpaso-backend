@@ -32,7 +32,10 @@ export const POST = manejar(async (req: Request) => {
   if (claim.depositor_address !== user.wallet) throw new ErrorApi("Solo quien depositó la garantía puede rescatarla", 403);
 
   const result = await op.enviar();
-  if (!result.ok) throw new ErrorApi(`El rescate falló (${result.detail ?? "sin detalle"})`, 502);
+  if (!result.ok) {
+    console.error("[yield/claims/submit] La red rechazó el rescate", result.detail);
+    throw new ErrorApi("La red no aceptó el rescate y no se movió dinero. Intenta de nuevo en un momento", 502);
+  }
   await confirmarPreparada(op.clave, { hash: result.hash ?? null });
   await auditar(user.id, "yield_claim_submitted", "yield_claim", claimId, { tx_hash: result.hash });
   sincronizarEnSegundoPlano();
