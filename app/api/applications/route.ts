@@ -43,7 +43,7 @@ export const GET = manejar(async (req: Request) => {
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirClienteActivo();
-  if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   if (!user.estudiante) throw new ErrorApi("Completa tus datos universitarios para pedir un crédito", 403);
   exigirIdentidad(user);
 
@@ -54,9 +54,9 @@ export const POST = manejar(async (req: Request) => {
   const db = supabaseAdmin();
   const s = await ajustes();
   if (d.amountUsd < Number(s.min_amount_usd) || d.amountUsd > Number(s.max_amount_usd)) {
-    throw new ErrorApi(`El monto debe estar entre ${Number(s.min_amount_usd)} y ${Number(s.max_amount_usd)} USDC`);
+    throw new ErrorApi(`Puedes pedir desde $ ${Number(s.min_amount_usd)} hasta $ ${Number(s.max_amount_usd)}`);
   }
-  if (d.installments > s.max_installments) throw new ErrorApi(`Máximo ${s.max_installments} cuotas`);
+  if (d.installments > s.max_installments) throw new ErrorApi(`Puedes pagar en hasta ${s.max_installments} cuotas`);
 
   // Una solicitud en curso a la vez.
   const { count } = await db

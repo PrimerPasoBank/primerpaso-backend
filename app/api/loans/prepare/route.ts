@@ -8,6 +8,7 @@ import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
 import { exigirIdentidad, solicitudParaActuar, posicionDeSolicitud } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aStroops, arg, leerPosicion, operatorKeypair } from "@/lib/cadena/soroban";
 import { tieneTrustlineUsdc, balanceUsdc } from "@/lib/cadena/stellar";
+import { dinero } from "@/lib/comun/format";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { leerJson } from "@/lib/comun/cuerpo";
 
@@ -27,8 +28,9 @@ export const POST = manejar(async (req: Request) => {
       if (p && p.status === "Open") throw new ErrorApi("La garantía ya está depositada");
     }
     const monto = aStroops(app.collateral_amount);
-    if ((await balanceUsdc(wallet)) < monto) {
-      throw new ErrorApi(`Necesitas ${Number(app.collateral_amount)} USDC en tu wallet para la garantía`);
+    const saldo = await balanceUsdc(wallet);
+    if (saldo < monto) {
+      throw new ErrorApi(`La garantía es de ${dinero(monto)} y en tu cuenta te faltan ${dinero(monto - saldo)}`);
     }
     const op = await prepararOperacion(wallet, LOAN_ID, [arg.address(wallet), arg.address(walletEstudiante), arg.i128(monto)], {
       perfilId: user.id,
@@ -44,7 +46,7 @@ export const POST = manejar(async (req: Request) => {
   const p = await leerPosicion(posicion);
   if (!p || p.status !== "Open") throw new ErrorApi("La garantía no está disponible para abrir el préstamo");
   if (p.borrower !== wallet || aStroops(app.collateral_amount) !== p.amount) throw new ErrorApi("La garantía no corresponde a esta solicitud");
-  if (!(await tieneTrustlineUsdc(wallet))) throw new ErrorApi("Tu wallet necesita trustline al USDC para recibir el préstamo");
+  if (!(await tieneTrustlineUsdc(wallet))) throw new ErrorApi("Tu cuenta anterior no puede recibir el crédito. Crea tu cuenta con passkey en Perfil");
 
   const periodo = periodoSegundos();
   const primerVencimiento = Math.floor(Date.now() / 1000) + periodo;

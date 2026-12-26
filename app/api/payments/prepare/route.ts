@@ -7,12 +7,13 @@ import { pagoSchema } from "@/lib/seguridad/validation";
 import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
 import { LOAN_ID, aStroops, aUsdc, arg, cotizarPago } from "@/lib/cadena/soroban";
 import { balanceUsdc } from "@/lib/cadena/stellar";
+import { dinero } from "@/lib/comun/format";
 import { prepararOperacion } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
-  if (!user.wallet) throw new ErrorApi("Primero vincula tu wallet");
+  if (!user.wallet) throw new ErrorApi("Primero crea tu cuenta en Perfil");
   const parsed = pagoSchema.safeParse(await leerJson(req));
   if (!parsed.success) throw new ErrorApi("Datos inválidos");
   const { loanId, principalUsd, interestUsd } = parsed.data;
@@ -33,8 +34,9 @@ export const POST = manejar(async (req: Request) => {
   const interes = interestUsd !== undefined ? aStroops(interestUsd) : q.interest_due;
   if (capital + interes <= BigInt(0)) throw new ErrorApi("No hay nada que pagar");
 
-  if ((await balanceUsdc(user.wallet)) < capital + interes) {
-    throw new ErrorApi(`Saldo insuficiente: necesitas ${aUsdc(capital + interes)} USDC`);
+  const saldo = await balanceUsdc(user.wallet);
+  if (saldo < capital + interes) {
+    throw new ErrorApi(`Tu saldo no alcanza para la cuota de ${dinero(capital + interes)}: te faltan ${dinero(capital + interes - saldo)}`);
   }
 
   const op = await prepararOperacion(
