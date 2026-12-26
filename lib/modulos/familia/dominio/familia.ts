@@ -25,18 +25,18 @@ export function nombreDeFamilia(texto: string): string | null {
 export function motivoParaNoInvitar(miembros: Miembro[], quien: string, invitado: string): string | null {
   const yo = miembros.find((m) => m.profile_id === quien && m.status === "active");
   if (!yo) return "No estás en esta familia";
-  if (yo.role !== "owner") return "Solo quien administra la familia puede invitar";
+  if (yo.role !== "owner") return "Solo quien creó la familia puede invitar. Pídele que invite a esa persona";
   if (invitado === quien) return "Ya estás en tu familia";
   const ya = miembros.find((m) => m.profile_id === invitado);
-  if (ya) return ya.status === "active" ? "Esa persona ya está en tu familia" : "Ya invitaste a esa persona";
-  if (miembros.length >= MAXIMO_MIEMBROS) return `Una familia tiene hasta ${MAXIMO_MIEMBROS} personas`;
+  if (ya) return ya.status === "active" ? "Esa persona ya está en tu familia" : "Ya invitaste a esa persona. Espera a que acepte";
+  if (miembros.length >= MAXIMO_MIEMBROS) return `Tu familia ya tiene ${MAXIMO_MIEMBROS} personas, contando las invitaciones. Quita a alguien o cancela una invitación para sumar a otra`;
   return null;
 }
 
 /** Motivo por el que no se puede quitar a esa persona (o cancelar su invitación). */
 export function motivoParaNoQuitar(miembros: Miembro[], quien: string, quitado: string): string | null {
   const yo = miembros.find((m) => m.profile_id === quien && m.status === "active");
-  if (!yo || yo.role !== "owner") return "Solo quien administra la familia puede quitar a alguien";
+  if (!yo || yo.role !== "owner") return "Solo quien creó la familia puede quitar a alguien";
   if (quitado === quien) return "Para irte, usa Salir de la familia";
   if (!miembros.some((m) => m.profile_id === quitado)) return "Esa persona no está en tu familia";
   return null;
@@ -58,7 +58,7 @@ export function motivoAlAceptar(resultado: string): string | null {
     case "ya_en_otra":
       return "Ya estás en una familia. Sal de ella para unirte a otra";
     case "llena":
-      return `Esa familia ya tiene ${MAXIMO_MIEMBROS} personas`;
+      return `Esa familia ya está completa (${MAXIMO_MIEMBROS} personas). Puedes crear la tuya o pedir que te hagan lugar`;
     default:
       return "Esta invitación ya no existe";
   }

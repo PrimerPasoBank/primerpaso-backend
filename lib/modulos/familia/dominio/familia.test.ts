@@ -30,17 +30,17 @@ describe("nombre", () => {
 describe("invitar", () => {
   it("solo el dueño invita, a alguien que no está", () => {
     expect(motivoParaNoInvitar(familia, "ana", "sofia")).toBeNull();
-    expect(motivoParaNoInvitar(familia, "carlos", "sofia")).toMatch(/Solo quien administra/);
+    expect(motivoParaNoInvitar(familia, "carlos", "sofia")).toMatch(/Solo quien creó la familia/);
     expect(motivoParaNoInvitar(familia, "luis", "sofia")).toBe("No estás en esta familia");
     expect(motivoParaNoInvitar(familia, "ana", "ana")).toBe("Ya estás en tu familia");
     expect(motivoParaNoInvitar(familia, "ana", "carlos")).toBe("Esa persona ya está en tu familia");
-    expect(motivoParaNoInvitar(familia, "ana", "luis")).toBe("Ya invitaste a esa persona");
+    expect(motivoParaNoInvitar(familia, "ana", "luis")).toBe("Ya invitaste a esa persona. Espera a que acepte");
   });
 
   it("las invitaciones pendientes cuentan para el máximo", () => {
     const llena = [...familia, m("sofia", "member", "invited"), m("diego")];
     expect(llena).toHaveLength(MAXIMO_MIEMBROS);
-    expect(motivoParaNoInvitar(llena, "ana", "eva")).toMatch(/hasta 5/);
+    expect(motivoParaNoInvitar(llena, "ana", "eva")).toMatch(/ya tiene 5 personas/);
   });
 });
 
@@ -48,7 +48,7 @@ describe("quitar", () => {
   it("el dueño quita a otros o cancela invitaciones; nadie más", () => {
     expect(motivoParaNoQuitar(familia, "ana", "carlos")).toBeNull();
     expect(motivoParaNoQuitar(familia, "ana", "luis")).toBeNull();
-    expect(motivoParaNoQuitar(familia, "carlos", "ana")).toMatch(/Solo quien administra/);
+    expect(motivoParaNoQuitar(familia, "carlos", "ana")).toMatch(/Solo quien creó la familia/);
     expect(motivoParaNoQuitar(familia, "ana", "ana")).toMatch(/Salir de la familia/);
     expect(motivoParaNoQuitar(familia, "ana", "eva")).toBe("Esa persona no está en tu familia");
   });
