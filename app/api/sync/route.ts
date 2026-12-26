@@ -8,7 +8,7 @@ import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";
 export const GET = manejar(async (req: Request) => {
   await exigirUsuario();
   const tx = new URL(req.url).searchParams.get("tx") ?? "";
-  if (!/^[0-9a-f]{64}$/.test(tx)) throw new ErrorApi("Hash de transacción inválido");
+  if (!/^[0-9a-f]{64}$/.test(tx)) throw new ErrorApi("No encontramos esa operación. Recarga la página");
 
   const { data, error } = await supabaseAdmin().from("onchain_events").select("processed").eq("tx_hash", tx);
   if (error) throw new Error(error.message);
