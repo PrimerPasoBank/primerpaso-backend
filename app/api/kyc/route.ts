@@ -3,9 +3,9 @@
 // "pending" hasta que un operator la revise.
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getSessionUser, errorJson, errorInterno } from "@/lib/seguridad/auth";
+import { errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { kycSchema } from "@/lib/seguridad/validation";
-import { manejar } from "@/lib/comun/api";
+import { exigirCliente, manejar } from "@/lib/comun/api";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 /** Dos archivos de 5 MB más los campos: lo máximo que puede pesar un envío válido. */
@@ -13,8 +13,7 @@ const MAX_FORMULARIO = 2 * MAX_BYTES + 64 * 1024;
 const TIPOS = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 export const POST = manejar(async (req: Request) => {
-  const user = await getSessionUser();
-  if (!user) return errorJson("No autenticado", 401);
+  const user = await exigirCliente();
   // Solo se envía de nuevo si no hay una en revisión o ya aprobada.
   if (user.kycStatus === "pending") return errorJson("Tu identidad ya está en revisión", 409);
   if (user.kycStatus === "approved") return errorJson("Tu identidad ya fue verificada", 409);
