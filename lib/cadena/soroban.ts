@@ -277,15 +277,15 @@ export async function ejecutarComoServidor(keypair: Keypair, contractId: string,
  * de `metodo` en `contractId` desde `fuente`, antes de enviarlo.
  */
 export function validarXdr(xdrFirmado: string, contractId: string, metodo: string, fuente: string) {
-  const invalida = (m = "La transacción no corresponde a esta operación") => new ErrorApi(m, 403);
+  const invalida = (m = "La firma no corresponde a esta operación. Vuelve a intentarlo desde el principio") => new ErrorApi(m, 403);
   let tx;
   try {
     tx = TransactionBuilder.fromXDR(xdrFirmado, NETWORK_PASSPHRASE);
   } catch {
-    throw new ErrorApi("La transacción firmada no es válida");
+    throw new ErrorApi("No pudimos leer tu firma. Vuelve a intentarlo");
   }
-  if ("innerTransaction" in tx) throw invalida("Transacción no soportada");
-  if (tx.source !== fuente) throw invalida("La transacción no la firma tu wallet");
+  if ("innerTransaction" in tx) throw invalida("Esta forma de firmar no se admite. Vuelve a intentarlo desde la app");
+  if (tx.source !== fuente) throw invalida("La firma no es de tu cuenta. Ingresa con la cuenta correcta");
   if (tx.operations.length !== 1 || tx.operations[0].type !== "invokeHostFunction") throw invalida();
   const op = tx.operations[0] as Operation.InvokeHostFunction;
   if (op.source && op.source !== fuente) throw invalida();

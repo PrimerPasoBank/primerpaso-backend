@@ -206,7 +206,7 @@ export async function enviar(user: Usuario, { id, signedXdr }: { id: string; sig
   if (conPasskey(e)) throw new ErrorApi("Este envío se confirma con tu passkey", 409);
 
   const tx = await validarPago(signedXdr, { origen: e.sender_address, destino: e.recipient_address, stroops: BigInt(e.amount_stroops) });
-  if (hashDe(tx) !== e.tx_hash) throw new ErrorApi("La transacción no corresponde a este envío", 403);
+  if (hashDe(tx) !== e.tx_hash) throw new ErrorApi("La firma no corresponde a este envío. Vuelve a prepararlo", 403);
 
   const r = await remitente().enviar(tx);
   // Un rechazo puede ser por repetida: lo que vale es lo que quedó en la red.
