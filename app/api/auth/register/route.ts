@@ -7,6 +7,7 @@ import { ipDe } from "@/lib/seguridad/peticion";
 import { limitarAuth } from "@/lib/seguridad/limite";
 import { manejar } from "@/lib/comun/api";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
   const body = (await leerJson(req, null)) as Record<string, unknown> | null;
@@ -15,7 +16,7 @@ export const POST = manejar(async (req: Request) => {
   const parsed = registroSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
+      { error: mensajeDeValidacion(parsed.error), detalles: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }

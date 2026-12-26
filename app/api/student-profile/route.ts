@@ -4,6 +4,7 @@ import { errorInterno } from "@/lib/seguridad/auth";
 import { universidadSchema } from "@/lib/seguridad/validation";
 import { exigirCliente, manejar } from "@/lib/comun/api";
 import { leerJson } from "@/lib/comun/cuerpo";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 export const POST = manejar(async (req: Request) => {
   const user = await exigirCliente();
@@ -11,7 +12,7 @@ export const POST = manejar(async (req: Request) => {
   const parsed = universidadSchema.safeParse(await leerJson(req));
   if (!parsed.success) {
     return Response.json(
-      { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
+      { error: mensajeDeValidacion(parsed.error), detalles: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }

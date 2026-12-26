@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { errorJson, errorInterno } from "@/lib/seguridad/auth";
 import { kycSchema } from "@/lib/seguridad/validation";
 import { exigirCliente, manejar } from "@/lib/comun/api";
+import { mensajeDeValidacion } from "@/lib/comun/validar";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 /** Dos archivos de 5 MB más los campos: lo máximo que puede pesar un envío válido. */
@@ -35,7 +36,7 @@ export const POST = manejar(async (req: Request) => {
   });
   if (!parsed.success) {
     return Response.json(
-      { error: "Datos inválidos", detalles: parsed.error.flatten().fieldErrors },
+      { error: mensajeDeValidacion(parsed.error), detalles: parsed.error.flatten().fieldErrors },
       { status: 400 },
     );
   }
