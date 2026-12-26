@@ -12,13 +12,13 @@ import { leerJson } from "@/lib/comun/cuerpo";
 export const POST = manejar(async (req: Request) => {
   const body = (await leerJson(req)) as Record<string, unknown> | null;
   const signedXdr = typeof body?.signedXdr === "string" ? body.signedXdr : undefined;
-  if (!signedXdr) return errorJson("Falta la transacción firmada", 400);
+  if (!signedXdr) return errorJson("Falta tu firma. Vuelve a intentarlo", 400);
 
   let address: string;
   try {
     address = verifyChallenge(signedXdr);
   } catch {
-    return errorJson("La firma del challenge no es válida", 400);
+    return errorJson("No pudimos comprobar tu firma. Vuelve a intentarlo", 400);
   }
 
   const db = supabaseAdmin();
@@ -32,14 +32,14 @@ export const POST = manejar(async (req: Request) => {
   let profileId: string;
   if (sesion) {
     if (existente && existente.profile_id !== sesion.id) {
-      return errorJson("Esa wallet ya está vinculada a otra cuenta", 409);
+      return errorJson("Esa cuenta ya está unida a otro usuario de PrimerPaso", 409);
     }
     profileId = sesion.id;
   } else {
     const fullName = typeof body?.fullName === "string" ? body.fullName : undefined;
     profileId = await abrirSesionPorWallet(address, fullName);
     if (existente && existente.profile_id !== profileId) {
-      return errorJson("Esa wallet ya está vinculada a otra cuenta", 409);
+      return errorJson("Esa cuenta ya está unida a otro usuario de PrimerPaso", 409);
     }
   }
 
