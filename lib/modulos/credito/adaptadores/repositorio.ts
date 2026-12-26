@@ -1,0 +1,39 @@
+// Acceso a la base para el crédito del cliente: cuotas por pagar e identidad
+// de quien respalda. Solo lectura.
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { ErrorApi } from "@/lib/comun/api";
+import type { CuotaPendiente } from "@/lib/modulos/credito/dominio/cuota";
+
+const sinBase = () => new ErrorApi("No pudimos consultar tu crédito. Intenta de nuevo en un momento", 503);
+
+/** Cuotas sin pagar de los préstamos activos de la persona. */
+export async function cuotasSinPagar(perfilId: string): Promise<CuotaPendiente[]> {
+  const db = supabaseAdmin();
+  const prestamos = await db.from("loans").select("id, installments").eq("student_id", perfilId).eq("status", "active");
+  if (prestamos.error) throw sinBase();
+  if (!prestamos.data.length) return [];
+  const total = new Map(prestamos.data.map((p) => [p.id, p.installments]));
+  const { data, error } = await db
+    .from("installments")
+    .select("loan_id, number, due_at, principal_due, interest_due, paid_at")
+    .in("loan_id", [...total.keys()])
+    .is("paid_at", null)
+    .order("due_at")
+    .limit(24);
+  if (error) throw sinBase();
+  return data.map((c) => ({ ...c, principal_due: Number(c.principal_due), interest_due: Number(c.interest_due), total: total.get(c.loan_id) ?? 0 }));
+}
+
+/** Estado de la última verificación de identidad de la persona, o null. */
+export async function identidadDe(perfilId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin()
+    .from("kyc_submissions")
+    .select("status")
+    .eq("profile_id", perfilId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw sinBase();
+  return data?.status ?? null;
+}
