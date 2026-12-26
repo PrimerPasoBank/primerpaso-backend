@@ -65,6 +65,7 @@ export type Database = {
         Update: { status?: string; transfer_id?: string | null; paid_at?: string | null };
         Relationships: [
           { foreignKeyName: "payment_requests_collector_id_fkey"; columns: ["collector_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "payment_requests_payer_id_fkey"; columns: ["payer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
       families: {
