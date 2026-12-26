@@ -15,23 +15,26 @@ export { ErrorApi };
  * staff además le aplica sus reglas: MFA (si REQUIRE_STAFF_MFA=true), sesión
  * de 12 horas y nunca por Google.
  */
+/** Sin sesión (nunca la hubo o venció): la persona solo tiene que volver a entrar. */
+export const MENSAJE_SIN_SESION = "Tu sesión terminó. Ingresa de nuevo para continuar";
+
 export async function exigirUsuario(roles?: Rol[]): Promise<Usuario> {
   const user = await getSessionUser();
-  if (!user) throw new ErrorApi("No autenticado", 401);
+  if (!user) throw new ErrorApi(MENSAJE_SIN_SESION, 401);
   const staff = revisarSesionStaff(user);
   if (!staff.ok) {
     if (staff.codigo === "MFA_REQUERIDO") throw new ErrorApi(staff.mensaje, 403, staff.codigo);
     await (await supabaseServidor()).auth.signOut({ scope: "local" });
     throw new ErrorApi(staff.mensaje, 401, staff.codigo);
   }
-  if (roles && !roles.includes(user.role)) throw new ErrorApi("No tienes permiso para esta acción", 403);
+  if (roles && !roles.includes(user.role)) throw new ErrorApi("Tu usuario no tiene permiso para esto. Si crees que es un error, avísale al administrador", 403);
   return user;
 }
 
 /** Usuario con sesión que no es del equipo. El permiso fino sale de cada préstamo, pago o solicitud. */
 export async function exigirCliente(): Promise<Usuario> {
   const user = await exigirUsuario();
-  if (user.esStaff) throw new ErrorApi("Esta acción es solo para clientes", 403);
+  if (user.esStaff) throw new ErrorApi("Esto es para clientes. Entra con tu cuenta personal para usarlo", 403);
   return user;
 }
 
