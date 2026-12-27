@@ -967,6 +967,9 @@ export type Database = {
       };
       platform_settings: {
         Row: {
+          bob_actualizado: string;
+          bob_fuente: string;
+          bob_por_usd: number;
           grace_seconds: number;
           id: boolean;
           late_fee_bps: number;
@@ -981,6 +984,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          bob_actualizado?: string;
+          bob_fuente?: string;
+          bob_por_usd?: number;
           grace_seconds?: number;
           id?: boolean;
           late_fee_bps?: number;
@@ -994,6 +1000,9 @@ export type Database = {
           yield_share_platform_bps?: number;
         };
         Update: {
+          bob_actualizado?: string;
+          bob_fuente?: string;
+          bob_por_usd?: number;
           grace_seconds?: number;
           id?: boolean;
           late_fee_bps?: number;
