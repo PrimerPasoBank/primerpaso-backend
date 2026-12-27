@@ -47,7 +47,7 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   },
 }));
 
-const { misPedidos, pedirDinero, rechazarPedido } = await import("@/lib/modulos/familia/aplicacion/pedidos");
+const { misPedidos, pedidosPorPagar, pedirDinero, rechazarPedido } = await import("@/lib/modulos/familia/aplicacion/pedidos");
 const u = (id: string) => ({ id, handle: id, fullName: id, wallet: `C${id}` }) as Usuario;
 const [ana, carlos, luis] = ["ana", "carlos", "luis"].map(u);
 const pasaje = { handle: "ana", stroops: 500_000_000n, concepto: "Pasaje a Cochabamba" };
@@ -103,5 +103,26 @@ describe("ver y rechazar", () => {
     const r = await misPedidos(ana, AHORA);
     expect(r.recibidos.at(-1)).toMatchObject({ de: { nombre: "Carlos Mamani" }, para: { nombre: "Ana Rojas" } });
     expect(m.busquedas).toEqual([]);
+  });
+});
+
+describe("pendientes del Inicio", () => {
+  it("muestra solo lo que le pidieron a esa persona y sigue abierto", async () => {
+    m.miembros = ["ana", "carlos", "luis"];
+    await pedirDinero(carlos, pasaje, AHORA);
+    await pedirDinero(luis, { ...pasaje, handle: "carlos", concepto: "Libros" }, AHORA);
+    const rechazado = await pedirDinero(luis, { ...pasaje, concepto: "Cine" }, AHORA);
+    await rechazarPedido(ana, rechazado.codigo);
+
+    const deAna = await pedidosPorPagar(ana, AHORA);
+    expect(deAna.map((p) => p.concepto)).toEqual(["Pasaje a Cochabamba"]);
+    expect(deAna[0].de.handle).toBe("carlos");
+    // Lo que Luis le pidió a Carlos es entre ellos: Ana, aunque sea de la familia, no lo ve.
+    expect(JSON.stringify(deAna)).not.toContain("Libros");
+  });
+
+  it("los vencidos dejan de ser pendientes", async () => {
+    await pedirDinero(carlos, { ...pasaje, dias: 1 }, AHORA);
+    expect(await pedidosPorPagar(ana, new Date(AHORA.getTime() + 2 * 86_400_000))).toEqual([]);
   });
 });
