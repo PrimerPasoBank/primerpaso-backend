@@ -1,4 +1,4 @@
-# E3b · Cuenta con passkey, sin Pollar
+# E3b · Cuenta con passkey
 
 Estado: borrador para aprobar · 2026-12-22 · repositorio `primerpaso-backend`
 
@@ -22,10 +22,8 @@ queda como historial. Cambios respecto a la original:
 
 ## Para qué
 
-Pollar sirve para un hackathon o un MVP, pero no para producción ni para el
-Instaward. Esta entrega reemplaza **la wallet y la firma** por una cuenta
-inteligente de Stellar que el usuario controla con su huella o su cara
-(passkey). Así la app puede salir a mainnet.
+Esta entrega incorpora una cuenta inteligente de Stellar que el usuario
+controla con su huella o su cara (passkey). Así la app puede salir a mainnet.
 
 Éxito significa que una persona nueva, desde la web o desde la app:
 
@@ -33,7 +31,7 @@ inteligente de Stellar que el usuario controla con su huella o su cara
 2. crea su cuenta de dinero con una passkey, en un toque y sin pagar nada;
 3. recibe USDC, envía a un @usuario con su huella y ve sus movimientos.
 
-Todo esto sin Pollar, sin frase secreta y sin XLM.
+Todo esto sin frase secreta y sin XLM.
 
 ## Objetivos
 
@@ -47,7 +45,6 @@ Todo esto sin Pollar, sin frase secreta y sin XLM.
 - Una sola API sirve a la web (frontend del compañero) y a la app Flutter
   (`primerpaso-mobile`).
 - Recuperación con una **segunda passkey** de respaldo.
-- Quitar Pollar del backend.
 
 ## Fuera de esta entrega
 
@@ -295,8 +292,7 @@ Repetir el envío nunca ejecuta dos transferencias.
 
 ### 7. Qué se va del backend
 
-- `abrirSesionPorWallet`, `emailDeWallet` y las rutas SEP-10. Antes se
-  avisa a quienes entran con Pollar para que pongan contraseña.
+- El ingreso por wallet y las rutas SEP-10. La sesión se abre con correo o Google.
 - El fondeo con XLM y trustline del registro.
 
 El registro queda en dos pasos: crear la cuenta de dinero y elegir @usuario.
@@ -345,7 +341,7 @@ El registro queda en dos pasos: crear la cuenta de dinero y elegir @usuario.
 2. Interfaces `Limitador` y `Remitente`, y la tabla `eventos`.
 3. Creación de la cuenta con passkey y su saldo.
 4. Envíos con autorización firmada.
-5. Llave de respaldo y salida de Pollar.
+5. Llave de respaldo.
 
 ## Decisiones tomadas por Claude (revisar)
 
@@ -357,5 +353,5 @@ El registro queda en dos pasos: crear la cuenta de dinero y elegir @usuario.
   propio.
 - Crédito pasa a la E3c.
 - Tope de gasto de 500 USDC por día en el piloto.
-- Las cuentas `G…` de prueba de Pollar no se migran.
+- Las cuentas `G…` de prueba del flujo anterior no se migran.
 - El login sigue en Supabase.

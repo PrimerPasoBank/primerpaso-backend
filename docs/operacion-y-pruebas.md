@@ -47,7 +47,7 @@ solicitud, préstamo, hash y resultado esperado/observado para cada caso.
 | --- | --- |
 | Registro y código | Rechaza un código inválido, confirma uno válido y retoma pasos pendientes. |
 | KYC | Rechazo con motivo, reenvío y aprobación; documentos privados inaccesibles a otro usuario. |
-| Wallet | SEP-10 correcto; bloquea otra cuenta o red al firmar. |
+| Cuenta con passkey | Se crea y queda vinculada al perfil de la sesión. |
 | Garantía propia | 1.250 USDC respaldan 1.000; recibe 990 con comisión del 1%. |
 | Garante | Desembolso al estudiante; liberación de garantía al garante. |
 | Pago parcial | Completa la cuota al cubrir su capital; primero paga interés pendiente. |

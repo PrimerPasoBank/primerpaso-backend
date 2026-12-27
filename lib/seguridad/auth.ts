@@ -4,7 +4,6 @@
 // datos del perfil se leen con el cliente admin, solo para el propio
 // usuario: así una política RLS mal configurada no deja a alguien sin panel.
 import "server-only";
-import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { tokenBearer } from "@/lib/seguridad/cliente-http";
 import { supabaseServidor } from "@/lib/supabase/server";
@@ -147,39 +146,6 @@ export function pasoPendiente(u: Usuario): "usuario" | "llave" | null {
   if (u.esStaff) return null;
   if (!u.handle) return "usuario";
   return u.wallet ? null : "llave";
-}
-
-/**
- * Email sintético y determinístico para quien entra solo con wallet (login
- * social de Pollar, sin password): no es un correo real, nunca se envía nada
- * ahí, solo identifica la cuenta de Supabase Auth de forma única por dirección.
- */
-function emailDeWallet(address: string): string {
-  const hash = createHash("sha256").update(address).digest("hex").slice(0, 32);
-  return `pollar-${hash}@wallet.primerpaso.local`;
-}
-
-/**
- * Abre sesión a partir de una wallet ya verificada por SEP-10 (la firmó
- * Pollar), sin contraseña: crea la cuenta si es la primera vez, o reabre
- * sesión si ya existía. Devuelve el id del perfil (= auth.users.id).
- */
-export async function abrirSesionPorWallet(address: string, fullName?: string): Promise<string> {
-  const email = emailDeWallet(address);
-  const { data, error } = await supabaseAdmin().auth.admin.generateLink({
-    type: "magiclink",
-    email,
-    options: fullName ? { data: { full_name: fullName } } : undefined,
-  });
-  if (error || !data.properties || !data.user) throw new Error(error?.message ?? "No se pudo abrir la sesión");
-
-  const supabase = await supabaseServidor();
-  const { error: errorVerificar } = await supabase.auth.verifyOtp({
-    token_hash: data.properties.hashed_token,
-    type: "magiclink",
-  });
-  if (errorVerificar) throw new Error(errorVerificar.message);
-  return data.user.id;
 }
 
 /** Respuesta JSON de error estándar para las API routes. */

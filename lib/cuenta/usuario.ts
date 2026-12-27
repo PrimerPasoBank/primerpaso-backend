@@ -4,7 +4,7 @@
 /** Nombres que usaría alguien para hacerse pasar por el equipo. */
 const RESERVADOS = new Set([
   "admin", "administrador", "administracion", "ayuda", "banco", "circle", "equipo", "help", "moderador", "oficial",
-  "operador", "pagos", "pollar", "root", "seguridad", "sistema", "soporte", "staff", "stellar", "support", "usdc",
+  "operador", "pagos", "root", "seguridad", "sistema", "soporte", "staff", "stellar", "support", "usdc",
 ]);
 const MARCAS = ["primerpaso"];
 
