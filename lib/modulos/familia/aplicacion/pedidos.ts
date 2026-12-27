@@ -91,6 +91,21 @@ export async function misPedidos(user: Usuario, ahora = new Date()): Promise<Mis
   return { recibidos: recibidos.map((c) => visible(c, quien, ahora)), enviados: enviados.map((c) => visible(c, quien, ahora)) };
 }
 
+/**
+ * Pedidos abiertos que esta persona tiene que pagar, para los pendientes del
+ * Inicio. Solo los que le pidieron a ella: los pedidos entre otros familiares
+ * no se ven.
+ */
+export async function pedidosPorPagar(user: Usuario, ahora = new Date(), maximo = 5): Promise<Pedido[]> {
+  const recibidos = await pedidosPara(user.id, maximo * 2);
+  const abiertos = recibidos.filter((c) => c.payer_id === user.id && estadoVisible(c, ahora) === "abierto").slice(0, maximo);
+  const quien = new Map<string, PerfilCorto>();
+  for (const c of abiertos) for (const p of [c.de, c.para]) if (p) quien.set(p.id, p);
+  const faltan = abiertos.flatMap((c) => [c.collector_id, user.id]).filter((id) => !quien.has(id));
+  if (faltan.length) for (const [id, p] of await perfiles([...new Set(faltan)])) quien.set(id, p);
+  return abiertos.map((c) => visible(c, quien, ahora));
+}
+
 export async function rechazarPedido(user: Usuario, codigo: string): Promise<void> {
   const c = esCodigo(codigo) ? await porCodigo(codigo) : null;
   if (!c || c.payer_id !== user.id) throw new ErrorApi("Este pedido no existe", 404);

@@ -619,3 +619,4 @@ repositorio, las suites en verde y lo que pasó al día siguiente.
 | Día | [C] | [B] | [F] | Total | Notas |
 |---|---|---|---|---|---|
 | 1 · 26 dic | 0 | 26 | 37 | 63 | Back: 536 pruebas, tsc y eslint en verde. Front: 146 pruebas, build y 33 e2e (Edge) en verde. Quedan para otros días: correos de Supabase (26) para el día 16; el panel del equipo (28) para el día 14; el texto listo en el payload de `notificar` (27) no hace falta, porque el front ya arma el aviso en `textoAviso()`. |
+| 2 · 27 dic | 0 | 9 | 41 | 50 | Back: 551 pruebas, tsc y eslint en verde; la migración `0027_cotizacion_bs` ya está aplicada en testnet (6,96). Front: 173 pruebas, build y 62 e2e (Edge; 7 se saltan porque son de otro ancho) en verde. Las e2e de `/app` usan `e2e/servidor-falso.mjs` en lugar de Supabase y del backend. Se agregó la tarjeta para cambiar la cotización en Parámetros del panel. Hay que configurar `NEXT_PUBLIC_SOPORTE_CORREO` y `NEXT_PUBLIC_SOPORTE_WHATSAPP` en Vercel. |

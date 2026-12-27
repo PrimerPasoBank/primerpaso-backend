@@ -9,6 +9,7 @@ import { ErrorApi, exigirCliente, manejar } from "@/lib/comun/api";
 import { saldoEnLedger } from "@/lib/cadena/pagos";
 import { actualizarCuenta, lectorActivo, listarMovimientos } from "@/lib/pagos/movimientos";
 import { proximaCuotaDe } from "@/lib/modulos/credito/aplicacion/cuota";
+import { pendientesDe } from "@/lib/modulos/cuenta/aplicacion/pendientes";
 
 const RECIENTES = 5;
 
@@ -21,6 +22,8 @@ export const GET = manejar(async () => {
       throw new ErrorApi("No pudimos consultar tu saldo. Tu dinero está seguro; intenta de nuevo en un momento", 503);
     });
   const cuota = proximaCuotaDe(user);
+  // Los pendientes viajan en la misma respuesta: el Inicio no hace otro pedido.
+  const pendientes = pendientesDe(user);
 
   let saldo: bigint | null;
   let movimientos;
@@ -36,5 +39,11 @@ export const GET = manejar(async () => {
     movimientos = (await listarMovimientos(user, { limite: RECIENTES })).movimientos;
   }
   // Sin activar todavía no puede recibir USDC.
-  return Response.json({ activa: saldo !== null, saldo: String(saldo ?? 0n), movimientos, proximaCuota: await cuota });
+  return Response.json({
+    activa: saldo !== null,
+    saldo: String(saldo ?? 0n),
+    movimientos,
+    proximaCuota: await cuota,
+    pendientes: await pendientes,
+  });
 });
