@@ -23,6 +23,9 @@ vi.mock("@/lib/pagos/movimientos", () => ({
 }));
 const cuota = vi.fn();
 vi.mock("@/lib/modulos/credito/aplicacion/cuota", () => ({ proximaCuotaDe: cuota }));
+const PENDIENTES = { pedidos: [], identidad: null, sinPasskey: false };
+const pendientes = vi.fn();
+vi.mock("@/lib/modulos/cuenta/aplicacion/pendientes", () => ({ pendientesDe: pendientes }));
 
 const { GET } = await import("@/app/api/cuenta/resumen/route");
 const ana = { id: "ana", email: "ana@example.test", handle: "ana", esStaff: false, wallet: "CANA" };
@@ -34,13 +37,30 @@ beforeEach(() => {
   lector.activo = false;
   sesion.mockResolvedValue(ana);
   saldo.mockResolvedValue({ saldo: 1_000_000_000n });
+  pendientes.mockResolvedValue(PENDIENTES);
 });
 
 it("devuelve el saldo con la próxima cuota", async () => {
   cuota.mockResolvedValue(PROXIMA);
   const res = await GET();
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ activa: true, saldo: "1000000000", movimientos: [], proximaCuota: PROXIMA });
+  expect(await res.json()).toEqual({ activa: true, saldo: "1000000000", movimientos: [], proximaCuota: PROXIMA, pendientes: PENDIENTES });
+});
+
+it("trae los pendientes en el mismo viaje, pedidos antes de esperar el saldo", async () => {
+  cuota.mockResolvedValue(null);
+  pendientes.mockImplementation(async () => {
+    orden.push("pendientes");
+    return { ...PENDIENTES, identidad: "rechazada" };
+  });
+  saldo.mockImplementation(async () => {
+    orden.push("saldo");
+    return { saldo: 5n };
+  });
+  const { pendientes: p } = await (await GET()).json();
+  expect(p.identidad).toBe("rechazada");
+  expect(pendientes).toHaveBeenCalledWith(ana);
+  expect(orden.indexOf("pendientes")).toBeLessThan(orden.indexOf("saldo"));
 });
 
 it("sin crédito, la próxima cuota es null", async () => {
