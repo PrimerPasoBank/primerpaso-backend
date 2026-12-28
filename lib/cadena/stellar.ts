@@ -30,13 +30,6 @@ export function rpcServer(): rpc.Server {
   return servidor;
 }
 
-/** Keypair del servidor que firma los challenges SEP-10. */
-export function sep10ServerKeypair(): Keypair {
-  const secret = process.env.SEP10_SERVER_SECRET;
-  if (!secret) throw new Error("Falta SEP10_SERVER_SECRET en .env.local");
-  return Keypair.fromSecret(secret);
-}
-
 /** Keypair del emisor del USDC de prueba (solo testnet; null si no está). */
 function issuerKeypair(): Keypair | null {
   const secret = process.env.USDC_ISSUER_SECRET;
@@ -48,7 +41,9 @@ function issuerKeypair(): Keypair | null {
  * nativo. No firma ni envía nada.
  */
 export async function simularLectura(contractId: string, metodo: string, args: xdr.ScVal[] = []) {
-  const fuente = new Account(sep10ServerKeypair().publicKey(), "0");
+  const direccion = process.env.STELLAR_READ_SOURCE;
+  if (!direccion) throw new Error("Falta STELLAR_READ_SOURCE");
+  const fuente = new Account(direccion, "0");
   const tx = new TransactionBuilder(fuente, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(metodo, ...args))
     .setTimeout(30)

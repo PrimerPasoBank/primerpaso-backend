@@ -3,11 +3,8 @@ import { z } from "zod";
 import { validarHandle } from "@/lib/cuenta/usuario";
 import { textoAStroops } from "@/lib/pagos/montos";
 
-// "wallet.primerpaso.local" es el dominio reservado para los emails sintéticos
-// que genera el login de Pollar (ver emailDeWallet en lib/seguridad/auth.ts).
-// Si alguien pudiera registrar ese email a mano, podría "pre-robar" la cuenta
-// que le va a tocar a una wallet ajena antes de que su dueño entre con Pollar
-// por primera vez — por eso ningún registro humano puede usarlo.
+// "wallet.primerpaso.local" es un dominio reservado: lo usan cuentas internas
+// creadas antes con un ingreso por wallet. Ningún registro puede usarlo.
 const email = z
   .string()
   .trim()

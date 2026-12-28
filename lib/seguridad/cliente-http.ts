@@ -3,6 +3,15 @@
 //  - La app móvil (u otro cliente), con "Authorization: Bearer <access_token>".
 // Y qué orígenes del navegador pueden llamarla (CORS).
 import "server-only";
+import { ErrorApi } from "@/lib/comun/errores";
+
+/** Las operaciones web que escriben cookies aceptan solo un origen de confianza. */
+export function exigirOrigenWeb(req: Request): void {
+  const origen = req.headers.get("origin");
+  if (!origen || (origen !== new URL(req.url).origin && !origenesPermitidos().includes(origen))) {
+    throw new ErrorApi("Origen no permitido", 403);
+  }
+}
 
 /** El token Bearer del pedido, o null si no viene uno. */
 export function tokenBearer(autorizacion: string | null): string | null {
