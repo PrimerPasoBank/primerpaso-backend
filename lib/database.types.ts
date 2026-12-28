@@ -1256,6 +1256,14 @@ export type Database = {
           wallet: string | null;
         }[];
       };
+      destinatarios_recientes: {
+        Args: { p_remitente: string; p_limite?: number };
+        Returns: { id: string; handle: string; full_name: string | null; ultimo: string }[];
+      };
+      sugerir_usuarios: {
+        Args: { p_prefijo: string; p_excluir: string | null; p_limite?: number };
+        Returns: { id: string; handle: string; full_name: string | null }[];
+      };
       auth_rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
