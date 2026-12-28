@@ -25,9 +25,11 @@ contratos Soroban.
   otro dominio, agregar su origen a `CORS_ORIGINS` y, si comparten dominio
   raíz, fijar `COOKIE_DOMAIN`.
 - **App móvil** (primerpaso-mobile): ingresa en `POST /api/auth/login` con la
-  cabecera `X-Cliente: app`. La respuesta trae `access_token` y `refresh_token`;
-  en cada pedido manda `Authorization: Bearer <access_token>` y renueva el token
-  con Supabase.
+  cabecera `X-Cliente: app`; el registro, el código de correo y Google están
+  disponibles en `/api/auth/register`, `/api/auth/code`, `/api/auth/verify-email`
+  y `/api/auth/google`. Las operaciones que abren sesión devuelven
+  `access_token` y `refresh_token`. La app envía `Authorization: Bearer
+  <access_token>` y renueva la sesión con `POST /api/auth/refresh`.
 
 ## Uso local
 

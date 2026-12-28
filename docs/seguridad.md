@@ -80,8 +80,8 @@ a correr con `NEXT_PUBLIC_STELLAR_NETWORK=PUBLIC`).
 - Si se filtra la llave del operator: el admin la revoca con
   `set_operator(<operator>, false)` y registra una nueva. Los fondos del pool no
   dependen de esa llave.
-- La llave SEP-10 (`SEP10_SERVER_SECRET`) solo firma desafíos de autenticación
-  de wallets; no tiene fondos.
+- `STELLAR_READ_SOURCE` contiene la dirección pública (`G…`) que se usa como
+  origen en simulaciones de solo lectura.
 
 ## Supabase
 

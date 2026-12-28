@@ -1,6 +1,6 @@
 // Vuelta de Google (OAuth con PKCE: ?code=) y de los enlaces de email de
 // Supabase (?token_hash=&type=). Si la sesión viene en el #hash (invitación
-// de un operador), la abre /auth/confirmar en el navegador.
+// de un operador), /auth/confirmar envía el fragmento al backend.
 // Abre la sesión y manda a la web: el equipo al panel, los clientes a la app
 // o al registro si les falta un paso. FRONTEND_URL es la dirección de la web
 // (vacía = este mismo servidor).

@@ -24,11 +24,11 @@ describe("validación de entradas", () => {
     expect(registroSchema.safeParse({ fullName: "Ana Rojas", email: "a@b.co", password: "suficiente" }).success).toBe(true);
   });
 
-  it("rechaza el dominio reservado de los emails sintéticos de Pollar (no se puede pre-registrar la cuenta de una wallet ajena)", () => {
+  it("rechaza el dominio reservado de los emails internos (no se puede pre-registrar la cuenta de una wallet ajena)", () => {
     expect(
       registroSchema.safeParse({
         fullName: "Atacante",
-        email: "pollar-abc123@wallet.primerpaso.local",
+        email: "wallet-abc123@wallet.primerpaso.local",
         password: "suficiente",
       }).success,
     ).toBe(false);

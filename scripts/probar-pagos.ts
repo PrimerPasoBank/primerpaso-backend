@@ -2,7 +2,7 @@
 // USDC firmado por quien envía y los casos que no deben pasar. No usa la base.
 //
 // Uso (desde app/):  npm run pagos:probar
-// Requiere NEXT_PUBLIC_USDC_CONTRACT_ID, SEP10_SERVER_SECRET y USDC_ISSUER_SECRET.
+// Requiere NEXT_PUBLIC_USDC_CONTRACT_ID, STELLAR_READ_SOURCE y USDC_ISSUER_SECRET.
 import assert from "node:assert/strict";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import * as red from "../lib/cadena/stellar";

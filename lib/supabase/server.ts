@@ -5,9 +5,19 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
 export const opcionesDeCookie = () => (process.env.COOKIE_DOMAIN ? { domain: process.env.COOKIE_DOMAIN } : undefined);
+
+/** Autenticación de la app móvil sin almacenar cookies en el servidor. */
+export function supabaseMovil() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+  );
+}
 
 export async function supabaseServidor() {
   const store = await cookies();
