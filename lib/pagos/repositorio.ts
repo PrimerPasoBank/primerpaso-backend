@@ -129,3 +129,15 @@ export async function envioPorId(id: string): Promise<Envio | null> {
   if (error) throw sinBase();
   return data;
 }
+
+/** Lo que `remitenteId` envió (confirmado o en camino) desde `desde`. Usa el índice transfers_sender. */
+export async function enviadoDesde(remitenteId: string, desde: Date): Promise<bigint> {
+  const { data, error } = await supabaseAdmin()
+    .from("transfers")
+    .select("amount_stroops")
+    .eq("sender_id", remitenteId)
+    .in("status", ["pending", "confirmed"])
+    .gte("created_at", desde.toISOString());
+  if (error) throw sinBase();
+  return data.reduce((t, f) => t + BigInt(f.amount_stroops), 0n);
+}
