@@ -45,6 +45,13 @@ describe("límite de intentos en /api/auth", () => {
     expect(await limitarAuth(peticion("6.6.6.6"), "code")).toBeNull();
   });
 
+  it("una ruta que se llama al escribir puede tener un tope mayor, nunca menor", async () => {
+    for (let i = 0; i < 60; i++) expect(await limitarAuth(peticion("8.8.8.8"), "sugerir", "a@x.co", 60)).toBeNull();
+    expect((await limitarAuth(peticion("8.8.8.8"), "sugerir", "a@x.co", 60))?.status).toBe(429);
+    for (let i = 0; i < 10; i++) await limitarAuth(peticion("9.9.9.9"), "otra", undefined, 3);
+    expect((await limitarAuth(peticion("9.9.9.9"), "otra", undefined, 3))?.status).toBe(429);
+  });
+
   it("si la base falla no bloquea el ingreso", async () => {
     rpc.mockImplementationOnce(async () => ({ data: null, error: { message: "caída" } }) as never);
     vi.spyOn(console, "error").mockImplementation(() => {});

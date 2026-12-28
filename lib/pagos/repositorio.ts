@@ -102,3 +102,42 @@ export async function salidaDe(e: Envio): Promise<{ tx_hash: string } | null> {
   if (error) throw sinBase();
   return data;
 }
+
+export type Contacto = { handle: string; nombre: string };
+const contacto = (r: { handle: string; full_name: string | null }): Contacto => ({
+  handle: r.handle,
+  nombre: r.full_name?.trim() || `@${r.handle}`,
+});
+
+/** Las últimas personas a las que `remitenteId` les envió (una vez cada una, la más reciente primero). */
+export async function recientesDe(remitenteId: string, limite = 8): Promise<(Contacto & { ultimo: string })[]> {
+  const { data, error } = await supabaseAdmin().rpc("destinatarios_recientes", { p_remitente: remitenteId, p_limite: limite });
+  if (error) throw sinBase();
+  return data.map((r) => ({ ...contacto(r), ultimo: r.ultimo }));
+}
+
+/** Clientes cuyo @usuario empieza con `prefijo`, sin la propia cuenta. */
+export async function sugerirUsuarios(prefijo: string, excluirId: string, limite = 5): Promise<Contacto[]> {
+  const { data, error } = await supabaseAdmin().rpc("sugerir_usuarios", { p_prefijo: prefijo, p_excluir: excluirId, p_limite: limite });
+  if (error) throw sinBase();
+  return data.map(contacto);
+}
+
+/** Un envío por id, sin filtrar por remitente: el permiso lo decide rolEn(). */
+export async function envioPorId(id: string): Promise<Envio | null> {
+  const { data, error } = await supabaseAdmin().from("transfers").select("*").eq("id", id).maybeSingle();
+  if (error) throw sinBase();
+  return data;
+}
+
+/** Lo que `remitenteId` envió (confirmado o en camino) desde `desde`. Usa el índice transfers_sender. */
+export async function enviadoDesde(remitenteId: string, desde: Date): Promise<bigint> {
+  const { data, error } = await supabaseAdmin()
+    .from("transfers")
+    .select("amount_stroops")
+    .eq("sender_id", remitenteId)
+    .in("status", ["pending", "confirmed"])
+    .gte("created_at", desde.toISOString());
+  if (error) throw sinBase();
+  return data.reduce((t, f) => t + BigInt(f.amount_stroops), 0n);
+}

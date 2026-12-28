@@ -15,6 +15,7 @@ import {
   buscarPorHandle,
   cerrar,
   crear,
+  enviadoDesde,
   guardarHash,
   perfilDe,
   porClave,
@@ -25,6 +26,8 @@ import {
   type Persona,
 } from "@/lib/pagos/repositorio";
 import type { Usuario } from "@/lib/seguridad/auth";
+import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
+import { revisarLimiteDiario, VENTANA_MS } from "@/lib/pagos/limite-diario";
 import { configCuenta } from "@/lib/modulos/cuenta/config";
 import { desafioDe, enviarFirmado, ErrorDeRed, nonceDe, prepararEnvio as prepararEnRed } from "@/lib/modulos/cuenta/adaptadores/red";
 import { revisarClientData } from "@/lib/modulos/cuenta/dominio/desafio";
@@ -74,6 +77,10 @@ export async function prepararEnvio(user: Usuario, d: DatosEnvio) {
 
   if (!envio) {
     const fee = comision("envio", "gratis", d.stroops);
+    // Tope de 24 h por persona: se revisa antes de tocar la red.
+    const [config, enviado] = await Promise.all([ajustes(), enviadoDesde(user.id, new Date(Date.now() - VENTANA_MS))]);
+    const tope = revisarLimiteDiario({ enviado, monto: d.stroops, limiteUsd: config.limite_diario_envio_usd });
+    if (tope) throw new ErrorApi(tope, 409);
     const saldo = await saldoUsdcConfirmado(user.wallet);
     if (saldo === null) throw new ErrorApi("Activa tu cuenta para enviar");
     if (saldo < d.stroops + fee) {
@@ -150,6 +157,8 @@ async function cerrarConfirmado(e: Envio, actorId: string | null, de: { nombre: 
     de: de.nombre,
     handle: de.handle,
     stroops: String(e.amount_stroops),
+    // Quien recibe sabe para qué es sin abrir nada ("Almuerzo", "Pasaje").
+    nota: e.note,
   });
   return true;
 }

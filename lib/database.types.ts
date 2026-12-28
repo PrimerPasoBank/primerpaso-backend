@@ -973,6 +973,7 @@ export type Database = {
           grace_seconds: number;
           id: boolean;
           late_fee_bps: number;
+          limite_diario_envio_usd: number;
           max_amount_usd: number;
           max_installments: number;
           max_ltv_bps: number;
@@ -990,6 +991,7 @@ export type Database = {
           grace_seconds?: number;
           id?: boolean;
           late_fee_bps?: number;
+          limite_diario_envio_usd?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
@@ -1006,6 +1008,7 @@ export type Database = {
           grace_seconds?: number;
           id?: boolean;
           late_fee_bps?: number;
+          limite_diario_envio_usd?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
@@ -1255,6 +1258,14 @@ export type Database = {
           frozen_at: string | null;
           wallet: string | null;
         }[];
+      };
+      destinatarios_recientes: {
+        Args: { p_remitente: string; p_limite?: number };
+        Returns: { id: string; handle: string; full_name: string | null; ultimo: string }[];
+      };
+      sugerir_usuarios: {
+        Args: { p_prefijo: string; p_excluir: string | null; p_limite?: number };
+        Returns: { id: string; handle: string; full_name: string | null }[];
       };
       auth_rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };

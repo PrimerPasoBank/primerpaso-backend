@@ -17,6 +17,9 @@ const inicial = () => ({
   salida: null as { tx_hash: string } | null,
   firmaValida: true,
   vence: new Date(Date.now() + 60_000),
+  // Límite de 24 h
+  enviado24h: 0n,
+  limiteUsd: 1000 as number | string,
 });
 const m = inicial();
 
@@ -61,12 +64,15 @@ vi.mock("@/lib/pagos/repositorio", () => ({
     if (f) f.tx_hash = hash;
   },
   salidaDe: async () => m.salida,
+  enviadoDesde: async () => m.enviado24h,
   cerrar: async (id: string, status: string) => {
     const f = m.filas.find((x) => x.id === id && x.status === "pending");
     if (f) f.status = status;
     return Boolean(f);
   },
 }));
+
+vi.mock("@/lib/modulos/credito/adaptadores/ajustes", () => ({ ajustes: async () => ({ limite_diario_envio_usd: m.limiteUsd }) }));
 
 const DESAFIO = "desafio-del-envio-1234";
 class ErrorDeRed extends Error {}
@@ -122,6 +128,8 @@ describe("preparar un envío", () => {
     ["a una cuenta sin activar", {}, { destinoActivo: false }, "todavía no puede recibir"],
     ["sin saldo suficiente", { stroops: 1_000_000_001n }, {}, "Tu saldo no alcanza para este envío: te faltan $ 0,01"],
     ["con la cuenta propia sin activar", {}, { saldo: null }, "Activa tu cuenta"],
+    ["si pasa el límite de 24 horas", {}, { enviado24h: 9_900_000_000n }, "Hoy te quedan $ 10,00"],
+    ["si ya llegó al límite de 24 horas", {}, { enviado24h: 10_000_000_000n, limiteUsd: "1000.00" }, "Podrás enviar de nuevo mañana"],
   ])("no se prepara %s", async (_, cambio, estado, mensaje) => {
     Object.assign(m, estado);
     await expect(prepararEnvio(ana, { ...datos, ...cambio })).rejects.toThrow(mensaje);
@@ -129,14 +137,37 @@ describe("preparar un envío", () => {
   });
 });
 
+describe("límite de 24 horas", () => {
+  it("deja enviar justo hasta el límite configurado", async () => {
+    Object.assign(m, { enviado24h: 9_800_000_000n });
+    await expect(prepararEnvio(ana, datos)).resolves.toMatchObject({ estado: "pending" });
+  });
+
+  it("reintentar un envío ya preparado no vuelve a contar contra el límite", async () => {
+    const p = await prepararEnvio(ana, datos);
+    Object.assign(m, { enviado24h: 10_000_000_000n });
+    expect((await prepararEnvio(ana, datos)).id).toBe(p.id);
+  });
+});
+
 describe("enviar", () => {
+  it("doble clic: dos confirmaciones a la vez dejan un solo envío confirmado y un solo aviso", async () => {
+    const p = await prepararEnvio(ana, datos);
+    const [a, b] = await Promise.all([enviar(ana, { id: p.id, signedXdr: "h1" }), enviar(ana, { id: p.id, signedXdr: "h1" })]);
+    expect(a).toEqual(b);
+    expect(a.estado).toBe("confirmed");
+    expect(m.filas.filter((f) => f.status === "confirmed")).toHaveLength(1);
+    expect(m.avisos).toHaveLength(1);
+    expect(m.eventos).toHaveLength(1);
+  });
+
   it("confirma una vez y avisa una vez, aunque se repita", async () => {
     const p = await prepararEnvio(ana, datos);
     const r = await enviar(ana, { id: p.id, signedXdr: "h1" });
     expect(r).toMatchObject({ estado: "confirmed", link: "link/h1" });
     expect(await enviar(ana, { id: p.id, signedXdr: "h1" })).toEqual(r);
     expect(m.enviadas).toBe(1);
-    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000" })]]);
+    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000", nota: "materiales" })]]);
   });
 
   it("rechaza otra transacción aunque pague lo mismo", async () => {
