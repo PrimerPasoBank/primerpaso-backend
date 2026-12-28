@@ -151,6 +151,16 @@ describe("límite de 24 horas", () => {
 });
 
 describe("enviar", () => {
+  it("doble clic: dos confirmaciones a la vez dejan un solo envío confirmado y un solo aviso", async () => {
+    const p = await prepararEnvio(ana, datos);
+    const [a, b] = await Promise.all([enviar(ana, { id: p.id, signedXdr: "h1" }), enviar(ana, { id: p.id, signedXdr: "h1" })]);
+    expect(a).toEqual(b);
+    expect(a.estado).toBe("confirmed");
+    expect(m.filas.filter((f) => f.status === "confirmed")).toHaveLength(1);
+    expect(m.avisos).toHaveLength(1);
+    expect(m.eventos).toHaveLength(1);
+  });
+
   it("confirma una vez y avisa una vez, aunque se repita", async () => {
     const p = await prepararEnvio(ana, datos);
     const r = await enviar(ana, { id: p.id, signedXdr: "h1" });
