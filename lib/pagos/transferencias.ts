@@ -157,6 +157,8 @@ async function cerrarConfirmado(e: Envio, actorId: string | null, de: { nombre: 
     de: de.nombre,
     handle: de.handle,
     stroops: String(e.amount_stroops),
+    // Quien recibe sabe para qué es sin abrir nada ("Almuerzo", "Pasaje").
+    nota: e.note,
   });
   return true;
 }

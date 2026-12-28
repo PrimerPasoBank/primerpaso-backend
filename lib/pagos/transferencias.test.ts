@@ -157,7 +157,7 @@ describe("enviar", () => {
     expect(r).toMatchObject({ estado: "confirmed", link: "link/h1" });
     expect(await enviar(ana, { id: p.id, signedXdr: "h1" })).toEqual(r);
     expect(m.enviadas).toBe(1);
-    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000" })]]);
+    expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000", nota: "materiales" })]]);
   });
 
   it("rechaza otra transacción aunque pague lo mismo", async () => {
