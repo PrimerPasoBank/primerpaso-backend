@@ -16,14 +16,18 @@ function maximo(): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 10;
 }
 
-/** Suma un intento. Devuelve la respuesta 429 si se pasó del límite, o null. */
-export async function limitarAuth(req: Request, ruta: string, email?: unknown): Promise<Response | null> {
+/**
+ * Suma un intento. Devuelve la respuesta 429 si se pasó del límite, o null.
+ * `porMinuto` sube el tope de una ruta que se llama al escribir (sugerencias);
+ * nunca baja del general.
+ */
+export async function limitarAuth(req: Request, ruta: string, email?: unknown, porMinuto?: number): Promise<Response | null> {
   if (!activo()) return null;
   const claves = [`${ruta}:ip:${ipDe(req)}`];
   if (typeof email === "string" && email.trim()) claves.push(`${ruta}:email:${email.trim().toLowerCase()}`);
 
   try {
-    const dentro = await medir("limite", () => Promise.all(claves.map((c) => limitador().sumar(c, maximo(), VENTANA_SEGUNDOS))));
+    const dentro = await medir("limite", () => Promise.all(claves.map((c) => limitador().sumar(c, Math.max(maximo(), porMinuto ?? 0), VENTANA_SEGUNDOS))));
     if (dentro.includes(false)) {
       return Response.json({ error: MENSAJE_LIMITE }, { status: 429, headers: { "Retry-After": String(VENTANA_SEGUNDOS) } });
     }
