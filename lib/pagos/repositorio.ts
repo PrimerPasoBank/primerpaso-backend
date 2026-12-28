@@ -122,3 +122,10 @@ export async function sugerirUsuarios(prefijo: string, excluirId: string, limite
   if (error) throw sinBase();
   return data.map(contacto);
 }
+
+/** Un envío por id, sin filtrar por remitente: el permiso lo decide rolEn(). */
+export async function envioPorId(id: string): Promise<Envio | null> {
+  const { data, error } = await supabaseAdmin().from("transfers").select("*").eq("id", id).maybeSingle();
+  if (error) throw sinBase();
+  return data;
+}
