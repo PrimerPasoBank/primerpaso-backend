@@ -1242,6 +1242,25 @@ export type Database = {
           garantia_tipo: string | null;
         }[];
       };
+      movimiento_detalle: {
+        Args: { p_perfil: string; p_evento: string };
+        Returns: {
+          event_id: string;
+          direction: string;
+          counterparty: string | null;
+          amount_stroops: number;
+          tx_hash: string;
+          occurred_at: string;
+          envio_id: string | null;
+          envio_nombre: string | null;
+          envio_handle: string | null;
+          envio_nota: string | null;
+          hay_envio: boolean;
+          es_apertura: boolean;
+          es_cuota: boolean;
+          garantia_tipo: string | null;
+        }[];
+      };
       resumen_movimientos: {
         Args: { p_perfil: string; p_desde: string; p_hasta: string };
         Returns: { entro: number; salio: number; cantidad: number }[];
