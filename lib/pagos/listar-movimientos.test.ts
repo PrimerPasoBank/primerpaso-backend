@@ -56,3 +56,28 @@ it("si la base falla, avisa sin inventar movimientos", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "57014", message: "timeout" } });
   await expect(listarMovimientos(ana)).rejects.toThrow(/No pudimos cargar tus movimientos/);
 });
+
+it("cada movimiento lleva su tipo para el ícono y el filtro de la pantalla", async () => {
+  rpc.mockResolvedValue({ data: [fila("3", { hay_envio: true, envio_nombre: "Carlos" }), fila("2", { es_cuota: true, direction: "out" }), fila("1", { counterparty: null })], error: null });
+  const r = await listarMovimientos(ana);
+  expect(r.movimientos.map((m) => m.tipo)).toEqual(["envio_recibido", "cuota_pagada", "dinero_de_prueba"]);
+});
+
+it("pasa los filtros a la base y, con filtros, no cae a la lectura por partes", async () => {
+  rpc.mockResolvedValue({ data: [], error: null });
+  await listarMovimientos(ana, { filtros: { filtro: "salidas", q: "10", mes: "2026-12" } });
+  expect(rpc).toHaveBeenCalledWith("movimientos_de", {
+    p_perfil: "ana",
+    p_antes: null,
+    p_limite: 20,
+    p_direccion: "out",
+    p_texto: "10",
+    p_monto: 100_000_000,
+    p_desde: "2026-12-01T00:00:00-04:00",
+    p_hasta: "2027-01-01T00:00:00-04:00",
+  });
+  rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "no existe" } });
+  await expect(listarMovimientos(ana, { filtros: { filtro: "credito" } })).rejects.toThrow(/No pudimos cargar tus movimientos/);
+  expect(desde).not.toHaveBeenCalled();
+});
+

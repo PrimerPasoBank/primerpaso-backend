@@ -1,9 +1,11 @@
 // Movimientos de la cuenta: se leen de Stellar, se guardan y se les agrega
 // contexto (persona, nota, crédito).
 import "server-only";
+import { medir } from "@/lib/comun/tiempos";
 import { ErrorApi, linkTx } from "@/lib/comun/api";
 import { leerMovimientos } from "@/lib/cadena/movimientos";
-import { contextoDe, titulo, type Contexto, type Movimiento } from "@/lib/pagos/describir";
+import { contextoDe, tipoDe, titulo, type Contexto, type Movimiento } from "@/lib/pagos/describir";
+import { hayFiltros, parametrosDe, type Filtros } from "@/lib/pagos/filtros-movimientos";
 import { consultarEnvio } from "@/lib/pagos/transferencias";
 import type { Usuario } from "@/lib/seguridad/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -145,6 +147,7 @@ function armarPagina(data: FilaMovimiento[], limite: number, c: Contexto): Pagin
     hayMas: data.length > limite,
     movimientos: data.slice(0, limite).map((f) => ({
       id: f.event_id,
+      tipo: tipoDe(f, c),
       ...titulo(f, c),
       stroops: `${f.direction === "out" ? "-" : ""}${f.amount_stroops}`,
       fecha: f.occurred_at,
@@ -160,10 +163,13 @@ function armarPagina(data: FilaMovimiento[], limite: number, c: Contexto): Pagin
  */
 export async function listarMovimientos(
   user: Usuario,
-  { antesDe, limite = POR_PAGINA }: { antesDe?: string; limite?: number } = {},
+  { antesDe, limite = POR_PAGINA, filtros = {} }: { antesDe?: string; limite?: number; filtros?: Partial<Filtros> } = {},
 ): Promise<Pagina> {
-  const { data, error } = await supabaseAdmin().rpc("movimientos_de", { p_perfil: user.id, p_antes: antesDe ?? null, p_limite: limite });
-  if (error?.code === "PGRST202") return listarPorPartes(user, { antesDe, limite });
+  const { data, error } = await medir("base", async () =>
+    supabaseAdmin().rpc("movimientos_de", { p_perfil: user.id, p_antes: antesDe ?? null, p_limite: limite, ...parametrosDe(filtros) }),
+  );
+  // Sin la función nueva solo se puede listar sin filtros: filtrar a medias mostraría de más.
+  if (error?.code === "PGRST202" && !hayFiltros(filtros)) return listarPorPartes(user, { antesDe, limite });
   if (error) throw falla();
   return armarPagina(data, limite, contextoDe(data.slice(0, limite)));
 }

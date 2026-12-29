@@ -2,7 +2,7 @@
 import { cortarDir } from "@/lib/comun/format";
 
 /** Lo que recibe la pantalla. El monto va en stroops, con signo y como texto. */
-export type Movimiento = { id: string; titulo: string; nota: string | null; stroops: string; fecha: string; link?: string };
+export type Movimiento = { id: string; tipo: TipoMovimiento; titulo: string; nota: string | null; stroops: string; fecha: string; link?: string };
 
 export type Contexto = {
   /** Envíos hechos en la app, por hash. */
