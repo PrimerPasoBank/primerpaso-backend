@@ -94,6 +94,7 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 - [Seguridad](docs/seguridad.md)
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
 - [Lector único de la red](docs/lector.md)
+- [API de movimientos](docs/api-movimientos.md)
 - [API de cobros](docs/api-cobros.md)
 - [API de familia: grupo y pedidos de dinero](docs/api-familia.md)
 - [API de crédito en la app: garante de la familia y próxima cuota](docs/api-credito.md)
