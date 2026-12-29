@@ -1216,7 +1216,17 @@ export type Database = {
     };
     Functions: {
       movimientos_de: {
-        Args: { p_perfil: string; p_antes?: string | null; p_limite?: number };
+        Args: {
+          p_perfil: string;
+          p_antes?: string | null;
+          p_limite?: number;
+          p_direccion?: string | null;
+          p_credito?: boolean;
+          p_texto?: string | null;
+          p_monto?: number | null;
+          p_desde?: string | null;
+          p_hasta?: string | null;
+        };
         Returns: {
           event_id: string;
           direction: string;
