@@ -165,7 +165,9 @@ export async function listarMovimientos(
   user: Usuario,
   { antesDe, limite = POR_PAGINA, filtros = {} }: { antesDe?: string; limite?: number; filtros?: Partial<Filtros> } = {},
 ): Promise<Pagina> {
-  const { data, error } = await medir("base", async () =>
+  // Con filtros la consulta se mide aparte ("busqueda" en Server-Timing): así se ve
+  // cuánto cuesta buscar frente a listar, con datos y no a ojo.
+  const { data, error } = await medir(hayFiltros(filtros) ? "busqueda" : "base", async () =>
     supabaseAdmin().rpc("movimientos_de", { p_perfil: user.id, p_antes: antesDe ?? null, p_limite: limite, ...parametrosDe(filtros) }),
   );
   // Sin la función nueva solo se puede listar sin filtros: filtrar a medias mostraría de más.

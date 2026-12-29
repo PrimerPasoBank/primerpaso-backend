@@ -108,3 +108,19 @@ describe("cursor en los bordes", () => {
     expect(await listarMovimientos(ana, { antesDe: "0001" })).toEqual({ movimientos: [], hayMas: false });
   });
 });
+
+it("con filtros la consulta se mide como fase busqueda en Server-Timing", async () => {
+  const { conTiempos, serverTiming } = await import("@/lib/comun/tiempos");
+  rpc.mockImplementation(async () => {
+    await new Promise((r) => setTimeout(r, 5));
+    return { data: [], error: null };
+  });
+  const buscando = conTiempos(() => listarMovimientos(ana, { filtros: { q: "carlos" } }));
+  await buscando.resultado;
+  expect([...buscando.fases.keys()]).toEqual(["busqueda"]);
+  expect(buscando.fases.get("busqueda")).toBeGreaterThan(0);
+  expect(serverTiming(buscando.fases)).toMatch(/^busqueda;dur=\d+\.\d$/);
+  const listando = conTiempos(() => listarMovimientos(ana));
+  await listando.resultado;
+  expect([...listando.fases.keys()]).toEqual(["base"]);
+});
