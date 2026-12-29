@@ -1242,6 +1242,10 @@ export type Database = {
           garantia_tipo: string | null;
         }[];
       };
+      resumen_movimientos: {
+        Args: { p_perfil: string; p_desde: string; p_hasta: string };
+        Returns: { entro: number; salio: number; cantidad: number }[];
+      };
       sesion_de: { Args: { p_id: string }; Returns: Json };
       limpiar_datos_viejos: { Args: { p_lote?: number }; Returns: Json };
       resumen_cartera: { Args: { p_contrato: string }; Returns: Json };
