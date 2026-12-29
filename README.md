@@ -6,14 +6,29 @@ por @usuario y crédito universitario con garantía.
 Next.js 16 (solo rutas de API) · Supabase (Postgres con RLS) · Stellar RPC y
 contratos Soroban.
 
+> [!IMPORTANT]
+> ## 🔑 Para probar el proyecto: variables de entorno y cuentas
+>
+> **Todo lo necesario está en esta carpeta de Drive:**
+> **<https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing>**
+>
+> - `backend-env-local.txt` → guárdalo como `.env.local` en la raíz de este repo.
+> - `frontend-env-local.txt` → guárdalo como `.env.local` en la raíz del [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend).
+> - `LEEME.txt` → los pasos para correrlo, las cuentas de prueba y su contraseña.
+>
+> Todo es de **prueba (Stellar Testnet)**. Los pasos están abajo, en
+> [Para evaluar el proyecto](#para-evaluar-el-proyecto).
+
 ## Para evaluar el proyecto
 
 Se necesitan el backend y el [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend),
 con Node 22.12 o más. Los dos usan la base y los contratos ya desplegados en
 **Stellar Testnet**: no hay que desplegar nada.
 
-1. Copia el archivo de variables que te enviamos como `.env.local` en la raíz
-   de este repo (la lista completa, sin valores, está en `.env.example`).
+1. Descarga `backend-env-local.txt` de la
+   [carpeta de Drive](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing)
+   y guárdalo como `.env.local` en la raíz de este repo (la lista completa,
+   sin valores, está en `.env.example`).
 2. Instala, compila y levanta la API:
 
    ```sh
@@ -29,7 +44,8 @@ con Node 22.12 o más. Los dos usan la base y los contratos ya desplegados en
 
 ### Cuentas de prueba
 
-La contraseña llega junto con las variables de entorno.
+La contraseña está en el `LEEME.txt` de la
+[carpeta de Drive](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing).
 
 | Correo | Qué permite ver |
 | --- | --- |
