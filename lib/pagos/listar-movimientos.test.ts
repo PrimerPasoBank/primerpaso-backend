@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Usuario } from "@/lib/seguridad/auth";
 
 vi.mock("server-only", () => ({}));
@@ -81,3 +81,30 @@ it("pasa los filtros a la base y, con filtros, no cae a la lectura por partes", 
   expect(desde).not.toHaveBeenCalled();
 });
 
+describe("cursor en los bordes", () => {
+  it("movimientos del mismo segundo se ordenan y paginan por su id, sin repetir ni saltar", async () => {
+    const mismo = { occurred_at: "2026-12-01T10:00:00Z" };
+    rpc.mockResolvedValueOnce({ data: [fila("0005", mismo), fila("0004", mismo), fila("0003", mismo)], error: null });
+    const p1 = await listarMovimientos(ana, { limite: 2 });
+    expect(p1.movimientos.map((m) => m.id)).toEqual(["0005", "0004"]);
+    expect(p1.hayMas).toBe(true);
+    // La segunda página empieza justo después del último que se vio.
+    rpc.mockResolvedValueOnce({ data: [fila("0003", mismo)], error: null });
+    const p2 = await listarMovimientos(ana, { antesDe: p1.movimientos.at(-1)!.id, limite: 2 });
+    expect(rpc).toHaveBeenLastCalledWith("movimientos_de", { p_perfil: "ana", p_antes: "0004", p_limite: 2 });
+    expect(p2.movimientos.map((m) => m.id)).toEqual(["0003"]);
+    expect(p2.hayMas).toBe(false);
+  });
+
+  it("una página exactamente llena no promete otra", async () => {
+    rpc.mockResolvedValue({ data: [fila("2"), fila("1")], error: null });
+    const r = await listarMovimientos(ana, { limite: 2 });
+    expect(r.hayMas).toBe(false);
+    expect(r.movimientos).toHaveLength(2);
+  });
+
+  it("después del último no hay nada y no se inventa otra página", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    expect(await listarMovimientos(ana, { antesDe: "0001" })).toEqual({ movimientos: [], hayMas: false });
+  });
+});
