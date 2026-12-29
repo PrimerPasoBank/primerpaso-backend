@@ -35,22 +35,59 @@ export function contextoDe(filas: FilaConContexto[]): Contexto {
   return c;
 }
 
-export function titulo(
-  m: { direction: string; counterparty: string | null; tx_hash: string },
-  c: Contexto,
-): { titulo: string; nota: string | null } {
+/**
+ * Qué fue cada movimiento, en el idioma del dominio. La pantalla elige ícono y
+ * filtro por el tipo; el título sale de una función pura por tipo.
+ */
+export const TIPOS_MOVIMIENTO = [
+  "envio_enviado",
+  "envio_recibido",
+  "credito_recibido",
+  "cuota_pagada",
+  "garantia_bloqueada",
+  "garantia_devuelta",
+  "dinero_de_prueba",
+  "externo_recibido",
+  "externo_enviado",
+] as const;
+export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
+
+type Base = { direction: string; counterparty: string | null; tx_hash: string };
+type Descripcion = { titulo: string; nota: string | null };
+
+/** El tipo sale de lo que pasó en la transacción, no del monto ni de la dirección sola. */
+export function tipoDe(m: Base, c: Contexto): TipoMovimiento {
   const entra = m.direction === "in";
-  const envio = c.envios.get(m.tx_hash);
-  if (envio) return { titulo: envio.nombre, nota: envio.nota };
-
+  if (c.envios.has(m.tx_hash)) return entra ? "envio_recibido" : "envio_enviado";
   // Pagar una cuota también devuelve garantía en la misma operación.
-  if (c.cuotas.has(m.tx_hash)) return { titulo: entra ? "Garantía devuelta" : "Cuota pagada", nota: null };
-  if (c.aperturas.has(m.tx_hash) && entra) return { titulo: "Crédito recibido", nota: null };
+  if (c.cuotas.has(m.tx_hash)) return entra ? "garantia_devuelta" : "cuota_pagada";
+  if (c.aperturas.has(m.tx_hash) && entra) return "credito_recibido";
   const garantia = c.garantias.get(m.tx_hash);
-  if (garantia) return { titulo: garantia === "deposit" ? "Garantía bloqueada" : "Garantía devuelta", nota: null };
+  if (garantia) return garantia === "deposit" ? "garantia_bloqueada" : "garantia_devuelta";
+  if (!m.counterparty) return "dinero_de_prueba";
+  return entra ? "externo_recibido" : "externo_enviado";
+}
 
-  if (!m.counterparty) return { titulo: "Dinero de prueba", nota: null };
+const fijo = (titulo: string) => (): Descripcion => ({ titulo, nota: null });
+const envio = (m: Base, c: Contexto): Descripcion => {
+  const e = c.envios.get(m.tx_hash);
+  return { titulo: e?.nombre ?? "Otra persona", nota: e?.nota ?? null };
+};
+
+/** Una función pura por tipo: el mismo movimiento siempre se describe igual. */
+export const DESCRIBIR: Record<TipoMovimiento, (m: Base, c: Contexto) => Descripcion> = {
+  envio_enviado: envio,
+  envio_recibido: envio,
+  credito_recibido: fijo("Crédito recibido"),
+  cuota_pagada: fijo("Cuota pagada"),
+  garantia_bloqueada: fijo("Garantía bloqueada"),
+  garantia_devuelta: fijo("Garantía devuelta"),
+  dinero_de_prueba: fijo("Dinero de prueba"),
   // Fuera de PrimerPaso no hay nombre: se muestra la cuenta acortada, como en un extracto.
-  const cuenta = cortarDir(m.counterparty);
-  return entra ? { titulo: "Dinero recibido", nota: `De la cuenta ${cuenta}` } : { titulo: "Dinero enviado", nota: `A la cuenta ${cuenta}` };
+  externo_recibido: (m) => ({ titulo: "Dinero recibido", nota: `De la cuenta ${cortarDir(m.counterparty ?? "")}` }),
+  externo_enviado: (m) => ({ titulo: "Dinero enviado", nota: `A la cuenta ${cortarDir(m.counterparty ?? "")}` }),
+};
+
+export function titulo(m: Base, c: Contexto): Descripcion {
+  return DESCRIBIR[tipoDe(m, c)](m, c);
 }
