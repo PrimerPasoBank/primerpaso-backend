@@ -70,3 +70,8 @@ export function parametrosDe(f: Partial<Filtros>): Parametros {
 }
 
 export const hayFiltros = (f: Partial<Filtros>) => Object.keys(parametrosDe(f)).length > 0;
+
+/** El mes ("2026-12") en que cae una fecha según la hora de La Paz. */
+export function mesDe(fecha: Date): string {
+  return new Date(fecha.getTime() - 4 * 3_600_000).toISOString().slice(0, 7);
+}

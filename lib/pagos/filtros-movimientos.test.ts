@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrosSchema, hayFiltros, montoDe, parametrosDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
+import { filtrosSchema, hayFiltros, mesDe, montoDe, parametrosDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
 
 describe("rangoDelMes", () => {
   it("empieza y termina a las 00:00 de La Paz", () => {
@@ -51,5 +51,13 @@ describe("filtrosSchema", () => {
     expect(filtrosSchema.safeParse({ mes: "2026-13" }).success).toBe(false);
     expect(filtrosSchema.safeParse({ mes: "1999-01" }).success).toBe(false);
     expect(filtrosSchema.safeParse({ q: "x".repeat(41) }).success).toBe(false);
+  });
+});
+
+describe("mesDe", () => {
+  it("usa la hora de La Paz para decidir el mes", () => {
+    expect(mesDe(new Date("2026-12-15T12:00:00Z"))).toBe("2026-12");
+    expect(mesDe(new Date("2027-01-01T03:59:59Z"))).toBe("2026-12");
+    expect(mesDe(new Date("2027-01-01T04:00:00Z"))).toBe("2027-01");
   });
 });
