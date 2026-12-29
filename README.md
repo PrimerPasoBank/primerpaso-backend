@@ -1,132 +1,133 @@
 # PrimerPaso · Backend
 
-API de PrimerPaso: cuenta en dólares digitales (USDC) sobre Stellar, envíos
-por @usuario y crédito universitario con garantía.
+PrimerPaso API: a digital dollar (USDC) account on Stellar, transfers by
+@username, and student loans backed by the user's own savings.
 
-Next.js 16 (solo rutas de API) · Supabase (Postgres con RLS) · Stellar RPC y
-contratos Soroban.
+Next.js 16 (API routes only) · Supabase (Postgres with RLS) · Stellar RPC and
+Soroban contracts.
 
 > [!IMPORTANT]
-> ## 🔑 Para probar el proyecto: variables de entorno y cuentas
+> ## 🔑 To test the project: environment variables and accounts
 >
-> **Todo lo necesario está en esta carpeta de Drive:**
+> **Everything you need is in this Google Drive folder:**
 > **<https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing>**
 >
-> - `backend-env-local.txt` → guárdalo como `.env.local` en la raíz de este repo.
-> - `frontend-env-local.txt` → guárdalo como `.env.local` en la raíz del [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend).
-> - `LEEME.txt` → los pasos para correrlo, las cuentas de prueba y su contraseña.
+> - `backend-env-local.txt` → save it as `.env.local` in the root of this repo.
+> - `frontend-env-local.txt` → save it as `.env.local` in the root of the [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend).
+> - `README.txt` → how to run it, the test accounts and their password.
 >
-> Todo es de **prueba (Stellar Testnet)**. Los pasos están abajo, en
-> [Para evaluar el proyecto](#para-evaluar-el-proyecto).
+> Everything is **test data (Stellar Testnet)**. The steps are below, in
+> [How to evaluate the project](#how-to-evaluate-the-project).
 
-## Para evaluar el proyecto
+## How to evaluate the project
 
-Se necesitan el backend y el [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend),
-con Node 22.12 o más. Los dos usan la base y los contratos ya desplegados en
-**Stellar Testnet**: no hay que desplegar nada.
+You need both the backend and the [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend),
+with Node 22.12 or newer. Both use the database and contracts already deployed
+on **Stellar Testnet**: there is nothing to deploy.
 
-1. Descarga `backend-env-local.txt` de la
-   [carpeta de Drive](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing)
-   y guárdalo como `.env.local` en la raíz de este repo (la lista completa,
-   sin valores, está en `.env.example`).
-2. Instala, compila y levanta la API:
+1. Download `backend-env-local.txt` from the
+   [Drive folder](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing)
+   and save it as `.env.local` in the root of this repo (the full list of
+   variables, without values, is in `.env.example`).
+2. Install, build and start the API:
 
    ```sh
    npm ci
    npm run build
-   npm start -- -p 3100     # o, para desarrollo: npm run dev
+   npm start -- -p 3100     # or, for development: npm run dev
    ```
 
-3. Comprueba que responde: <http://localhost:3100/api/salud> devuelve
+3. Check that it responds: <http://localhost:3100/api/salud> returns
    `{"ok":true,"red":"testnet"}`.
-4. Levanta el frontend (ver su README) y entra en <http://localhost:3000/ingresar>
-   con el correo y la contraseña de una de las cuentas de prueba.
+4. Start the frontend (see its README) and go to <http://localhost:3000/ingresar>
+   with the email and password of one of the test accounts.
 
-### Cuentas de prueba
+### Test accounts
 
-La contraseña está en el `LEEME.txt` de la
-[carpeta de Drive](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing).
+The password is in the `README.txt` of the
+[Drive folder](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing).
 
-| Correo | Qué permite ver |
+| Email | What it shows |
 | --- | --- |
-| `carlos@primerpaso.test` | Cliente con saldo, movimientos y crédito |
-| `maria@primerpaso.test` | Cliente: sirve para enviarle dinero a `@carlos_mamani` y al revés |
-| `lucia@primerpaso.test`, `ana@primerpaso.test` | Clientes |
-| `operador@primerpaso.test` | Panel del operador (`/panel`): solicitudes y verificación |
-| `admin@primerpaso.test` | Panel de administración: parámetros, límites y métricas |
+| `carlos@primerpaso.test` | Customer with balance, transactions and a loan |
+| `maria@primerpaso.test` | Customer: send money to `@carlos_mamani` and back |
+| `lucia@primerpaso.test`, `ana@primerpaso.test` | Customers |
+| `operador@primerpaso.test` | Operator panel (`/panel`): applications and identity checks |
+| `admin@primerpaso.test` | Admin panel: settings, limits and metrics |
 
-Para **enviar dinero**, cada cliente crea primero su cuenta con passkey en
-**Perfil** (Windows Hello, huella o el celular). La passkey queda en el
-dispositivo donde se crea, así que si varias personas evalúan, conviene que
-cada una use un cliente distinto o se registre con su propio correo.
+To **send money**, each customer first creates their passkey account in
+**Perfil** (Profile) using Windows Hello, a fingerprint or their phone. The
+passkey stays on the device where it was created, so if several people are
+evaluating, each one should use a different customer or sign up with their
+own email.
 
-## Estructura
+## Structure
 
-| Carpeta | Contenido |
+| Folder | Contents |
 | --- | --- |
-| `app/api/` | Rutas de la API, por dominio: `auth`, `cuenta`, `pagos`, `cobros`, `movimientos`, `loans`, `applications`, `admin`, `cron`… |
-| `app/auth/callback` | Vuelta del login con Google y de los enlaces de correo |
-| `lib/seguridad` | Sesión (cookie o Bearer), staff con MFA, límite de intentos, CORS, validaciones |
-| `lib/cadena` | Stellar RPC, contratos Soroban, indexador |
-| `lib/pagos`, `lib/cuenta`, `lib/creditos`, `lib/negocio` | Reglas de cada dominio |
-| `lib/modulos/<módulo>/` | Módulos nuevos por capas: `dominio`, `aplicacion` y `adaptadores` (`cuenta`, `cobros`) |
-| `supabase/migrations/` | Migraciones de la base, en orden |
-| `scripts/` | Semilla de testnet, tipos de la base, indexador y pruebas en testnet |
+| `app/api/` | API routes, by domain: `auth`, `cuenta`, `pagos`, `cobros`, `movimientos`, `loans`, `applications`, `admin`, `cron`… |
+| `app/auth/callback` | Return from Google sign-in and email links |
+| `lib/seguridad` | Session (cookie or Bearer), staff with MFA, rate limits, CORS, validation |
+| `lib/cadena` | Stellar RPC, Soroban contracts, indexer |
+| `lib/pagos`, `lib/cuenta`, `lib/creditos`, `lib/negocio` | Business rules for each domain |
+| `lib/modulos/<module>/` | New layered modules: `dominio`, `aplicacion` and `adaptadores` (`cuenta`, `cobros`) |
+| `supabase/migrations/` | Database migrations, in order |
+| `scripts/` | Testnet seed, database types, indexer and testnet checks |
 
-## Clientes
+## Clients
 
-- **Web** (primerpaso-frontend): sesión en la cookie de Supabase. Con la web en
-  otro dominio, agregar su origen a `CORS_ORIGINS` y, si comparten dominio
-  raíz, fijar `COOKIE_DOMAIN`.
-- **App móvil** (primerpaso-mobile): ingresa en `POST /api/auth/login` con la
-  cabecera `X-Cliente: app`; el registro, el código de correo y Google están
-  disponibles en `/api/auth/register`, `/api/auth/code`, `/api/auth/verify-email`
-  y `/api/auth/google`. Las operaciones que abren sesión devuelven
-  `access_token` y `refresh_token`. La app envía `Authorization: Bearer
-  <access_token>` y renueva la sesión con `POST /api/auth/refresh`.
+- **Web** (primerpaso-frontend): session in the Supabase cookie. If the web
+  runs on another domain, add its origin to `CORS_ORIGINS` and, if they share
+  a root domain, set `COOKIE_DOMAIN`.
+- **Mobile app** (primerpaso-mobile): signs in with `POST /api/auth/login`
+  and the `X-Cliente: app` header; sign-up, the email code and Google are
+  available at `/api/auth/register`, `/api/auth/code`, `/api/auth/verify-email`
+  and `/api/auth/google`. Calls that open a session return `access_token` and
+  `refresh_token`. The app sends `Authorization: Bearer <access_token>` and
+  renews the session with `POST /api/auth/refresh`.
 
-## Uso local
+## Local development
 
 ```sh
-cp .env.example .env.local   # completar los valores
+cp .env.example .env.local   # fill in the values
 npm ci
 npm run dev                  # http://localhost:3100/api/salud
 ```
 
-## Comprobaciones
+## Checks
 
 ```sh
 npm run lint
 npm run typecheck
-npm test          # unitarias y migraciones con PGlite
+npm test          # unit tests and migrations with PGlite
 npm run build
 ```
 
-Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
+With the testnet database and network: `npm run db:seed`, `npm run pagos:probar`,
 `npm run indexar`, `npm run renovar`.
 
-## Documentación
+## Documentation (in Spanish)
 
-- [Seguridad](docs/seguridad.md)
-- [Operación y pruebas](docs/operacion-y-pruebas.md)
-- [Lector único de la red](docs/lector.md)
-- [API de movimientos](docs/api-movimientos.md)
-- [API de cobros](docs/api-cobros.md)
-- [API de familia: grupo y pedidos de dinero](docs/api-familia.md)
-- [API de crédito en la app: garante de la familia y próxima cuota](docs/api-credito.md)
-- [API del equipo: clientes, métricas y operación](docs/api-admin.md)
-- [Rendimiento de la garantía](docs/fase-2-rendimiento-garantia.md)
-- [Diseño de la E3b: cuenta con passkey](docs/diseno/e3b-cuenta-passkey.md) (borrador)
+- [Security](docs/seguridad.md)
+- [Operations and testing](docs/operacion-y-pruebas.md)
+- [Single network reader](docs/lector.md)
+- [Transactions API](docs/api-movimientos.md)
+- [Payment requests API](docs/api-cobros.md)
+- [Family API: group and money requests](docs/api-familia.md)
+- [Loans in the app API: family guarantor and next installment](docs/api-credito.md)
+- [Team API: customers, metrics and operations](docs/api-admin.md)
+- [Collateral yield](docs/fase-2-rendimiento-garantia.md)
+- [E3b design: passkey account](docs/diseno/e3b-cuenta-passkey.md) (draft)
 
-## Ramas
+## Branches
 
-- `dev`: aquí se trabaja.
-- `main`: lo que está listo. Solo recibe cambios por pull request desde `dev`,
-  con las comprobaciones en verde.
+- `dev`: day-to-day work.
+- `main`: what is ready. It only receives changes through pull requests from
+  `dev`, with all checks passing.
 
-## Relación con los demás repos
+## Related repos
 
 - [primerpaso-contracts](https://github.com/PrimerPasoBank/primerpaso-contracts):
-  contratos Soroban que usa esta API.
-- [PrimerPaso](https://github.com/PrimerPasoBank/PrimerPaso): el repo original
-  donde empezó el proyecto, con el historial completo.
+  the Soroban contracts this API uses.
+- [PrimerPaso](https://github.com/PrimerPasoBank/PrimerPaso): the original repo
+  where the project started, with the full history.
