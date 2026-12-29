@@ -32,6 +32,9 @@ export function cabecerasCors(origen: string | null, permitidos: string[]): Reco
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Cliente",
+    // Lo que la web puede leer de una respuesta además de lo básico: el nombre
+    // de un archivo descargado, si quedó recortado y los tiempos por fase.
+    "Access-Control-Expose-Headers": "Content-Disposition, X-Filas, X-Recortado, Server-Timing",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   };

@@ -10,6 +10,7 @@ import {
   Keypair,
   Networks,
   Operation,
+  StrKey,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -37,13 +38,24 @@ function issuerKeypair(): Keypair | null {
 }
 
 /**
+ * Cuenta G… que figura como origen de las simulaciones: no firma nada, así que
+ * sirve cualquier dirección pública. Sin STELLAR_READ_SOURCE se usa la de
+ * tesorería, que toda instalación ya tiene.
+ */
+export function fuenteDeLectura(env: Partial<Record<string, string>> = process.env): string {
+  const direccion = env.STELLAR_READ_SOURCE || env.TREASURY_ADDRESS;
+  if (!direccion || !StrKey.isValidEd25519PublicKey(direccion)) {
+    throw new Error("Falta STELLAR_READ_SOURCE (o TREASURY_ADDRESS): una dirección pública G…");
+  }
+  return direccion;
+}
+
+/**
  * Simula una llamada de solo lectura a un contrato y devuelve el valor
  * nativo. No firma ni envía nada.
  */
 export async function simularLectura(contractId: string, metodo: string, args: xdr.ScVal[] = []) {
-  const direccion = process.env.STELLAR_READ_SOURCE;
-  if (!direccion) throw new Error("Falta STELLAR_READ_SOURCE");
-  const fuente = new Account(direccion, "0");
+  const fuente = new Account(fuenteDeLectura(), "0");
   const tx = new TransactionBuilder(fuente, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(metodo, ...args))
     .setTimeout(30)

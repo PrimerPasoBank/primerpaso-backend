@@ -1216,7 +1216,17 @@ export type Database = {
     };
     Functions: {
       movimientos_de: {
-        Args: { p_perfil: string; p_antes?: string | null; p_limite?: number };
+        Args: {
+          p_perfil: string;
+          p_antes?: string | null;
+          p_limite?: number;
+          p_direccion?: string | null;
+          p_credito?: boolean;
+          p_texto?: string | null;
+          p_monto?: number | null;
+          p_desde?: string | null;
+          p_hasta?: string | null;
+        };
         Returns: {
           event_id: string;
           direction: string;
@@ -1231,6 +1241,29 @@ export type Database = {
           es_cuota: boolean;
           garantia_tipo: string | null;
         }[];
+      };
+      movimiento_detalle: {
+        Args: { p_perfil: string; p_evento: string };
+        Returns: {
+          event_id: string;
+          direction: string;
+          counterparty: string | null;
+          amount_stroops: number;
+          tx_hash: string;
+          occurred_at: string;
+          envio_id: string | null;
+          envio_nombre: string | null;
+          envio_handle: string | null;
+          envio_nota: string | null;
+          hay_envio: boolean;
+          es_apertura: boolean;
+          es_cuota: boolean;
+          garantia_tipo: string | null;
+        }[];
+      };
+      resumen_movimientos: {
+        Args: { p_perfil: string; p_desde: string; p_hasta: string };
+        Returns: { entro: number; salio: number; cantidad: number }[];
       };
       sesion_de: { Args: { p_id: string }; Returns: Json };
       limpiar_datos_viejos: { Args: { p_lote?: number }; Returns: Json };

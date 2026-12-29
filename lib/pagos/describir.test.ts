@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { contextoDe, titulo, type Contexto } from "@/lib/pagos/describir";
+import { contextoDe, DESCRIBIR, tipoDe, TIPOS_MOVIMIENTO, titulo, type Contexto } from "@/lib/pagos/describir";
 
 const c: Contexto = {
   envios: new Map([["envio", { nombre: "Carlos Mamani", nota: "materiales" }]]),
@@ -51,4 +51,32 @@ it("arma el contexto con las filas que ya lo traen y da los mismos títulos", ()
   expect(titulo({ direction: "out", counterparty: "G", tx_hash: "q" }, ctx).titulo).toBe("Cuota pagada");
   expect(titulo({ direction: "out", counterparty: "G", tx_hash: "g" }, ctx).titulo).toBe("Garantía bloqueada");
   expect(ctx.envios.has("x")).toBe(false);
+});
+
+// Un caso real por tipo: el mismo hash y dirección que deja cada operación.
+const CASOS: Array<[string, string, string | null, string, string, string | null]> = [
+  ["envio", "out", "GABCDEFGHIJKLMNOPQR", "envio_enviado", "Carlos Mamani", "materiales"],
+  ["envio", "in", "GABCDEFGHIJKLMNOPQR", "envio_recibido", "Carlos Mamani", "materiales"],
+  ["abre", "in", "GABCDEFGHIJKLMNOPQR", "credito_recibido", "Crédito recibido", null],
+  ["cuota", "out", "GABCDEFGHIJKLMNOPQR", "cuota_pagada", "Cuota pagada", null],
+  ["deposito", "out", "GABCDEFGHIJKLMNOPQR", "garantia_bloqueada", "Garantía bloqueada", null],
+  ["retiro", "in", "GABCDEFGHIJKLMNOPQR", "garantia_devuelta", "Garantía devuelta", null],
+  ["faucet", "in", null, "dinero_de_prueba", "Dinero de prueba", null],
+  ["otra", "in", "GABCDEFGHIJKLMNOPQR", "externo_recibido", "Dinero recibido", "De la cuenta GABCDE…MNOPQR"],
+  ["otra", "out", "GABCDEFGHIJKLMNOPQR", "externo_enviado", "Dinero enviado", "A la cuenta GABCDE…MNOPQR"],
+];
+
+it.each(CASOS)("%s (%s) es %s", (tx_hash, direction, counterparty, tipo, tituloEsperado, nota) => {
+  const m = { tx_hash, direction, counterparty };
+  expect(tipoDe(m, c)).toBe(tipo);
+  expect(DESCRIBIR[tipoDe(m, c)](m, c)).toEqual({ titulo: tituloEsperado, nota });
+});
+
+it("cada tipo del enum tiene su caso y su función", () => {
+  expect(new Set(CASOS.map((x) => x[3]))).toEqual(new Set(TIPOS_MOVIMIENTO));
+  for (const tipo of TIPOS_MOVIMIENTO) expect(typeof DESCRIBIR[tipo]).toBe("function");
+});
+
+it("un crédito que sale de la cuenta no se toma como crédito recibido", () => {
+  expect(tipoDe({ tx_hash: "abre", direction: "out", counterparty: "GXYZ" }, c)).toBe("externo_enviado");
 });

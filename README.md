@@ -6,6 +6,44 @@ por @usuario y crédito universitario con garantía.
 Next.js 16 (solo rutas de API) · Supabase (Postgres con RLS) · Stellar RPC y
 contratos Soroban.
 
+## Para evaluar el proyecto
+
+Se necesitan el backend y el [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend),
+con Node 22.12 o más. Los dos usan la base y los contratos ya desplegados en
+**Stellar Testnet**: no hay que desplegar nada.
+
+1. Copia el archivo de variables que te enviamos como `.env.local` en la raíz
+   de este repo (la lista completa, sin valores, está en `.env.example`).
+2. Instala, compila y levanta la API:
+
+   ```sh
+   npm ci
+   npm run build
+   npm start -- -p 3100     # o, para desarrollo: npm run dev
+   ```
+
+3. Comprueba que responde: <http://localhost:3100/api/salud> devuelve
+   `{"ok":true,"red":"testnet"}`.
+4. Levanta el frontend (ver su README) y entra en <http://localhost:3000/ingresar>
+   con el correo y la contraseña de una de las cuentas de prueba.
+
+### Cuentas de prueba
+
+La contraseña llega junto con las variables de entorno.
+
+| Correo | Qué permite ver |
+| --- | --- |
+| `carlos@primerpaso.test` | Cliente con saldo, movimientos y crédito |
+| `maria@primerpaso.test` | Cliente: sirve para enviarle dinero a `@carlos_mamani` y al revés |
+| `lucia@primerpaso.test`, `ana@primerpaso.test` | Clientes |
+| `operador@primerpaso.test` | Panel del operador (`/panel`): solicitudes y verificación |
+| `admin@primerpaso.test` | Panel de administración: parámetros, límites y métricas |
+
+Para **enviar dinero**, cada cliente crea primero su cuenta con passkey en
+**Perfil** (Windows Hello, huella o el celular). La passkey queda en el
+dispositivo donde se crea, así que si varias personas evalúan, conviene que
+cada una use un cliente distinto o se registre con su propio correo.
+
 ## Estructura
 
 | Carpeta | Contenido |
@@ -56,6 +94,7 @@ Con la base y la red de testnet: `npm run db:seed`, `npm run pagos:probar`,
 - [Seguridad](docs/seguridad.md)
 - [Operación y pruebas](docs/operacion-y-pruebas.md)
 - [Lector único de la red](docs/lector.md)
+- [API de movimientos](docs/api-movimientos.md)
 - [API de cobros](docs/api-cobros.md)
 - [API de familia: grupo y pedidos de dinero](docs/api-familia.md)
 - [API de crédito en la app: garante de la familia y próxima cuota](docs/api-credito.md)

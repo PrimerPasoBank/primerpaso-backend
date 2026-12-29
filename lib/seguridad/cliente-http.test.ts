@@ -24,6 +24,11 @@ describe("CORS", () => {
     expect(h["Access-Control-Allow-Headers"]).toContain("Authorization");
   });
 
+  it("deja leer a la web el nombre del CSV, si quedó recortado y Server-Timing", () => {
+    const expuestas = cabecerasCors("https://primerpaso.app", permitidos)["Access-Control-Expose-Headers"].split(", ");
+    expect(expuestas).toEqual(expect.arrayContaining(["Content-Disposition", "X-Filas", "X-Recortado", "Server-Timing"]));
+  });
+
   it.each([null, "https://evil.example", "https://primerpaso.app.evil.example"])("no da permiso a %j", (o) => {
     expect(cabecerasCors(o, permitidos)).toEqual({});
   });
