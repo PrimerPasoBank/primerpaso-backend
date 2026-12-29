@@ -48,3 +48,23 @@ it("un cursor raro no llega a la base", async () => {
   expect((await pedir("?antesDe=1%20or%201=1")).status).toBe(400);
   expect(m.listar).not.toHaveBeenCalled();
 });
+
+it("pasa los filtros validados a la lista", async () => {
+  await pedir("?filtro=salidas&q=%20carlos%20&mes=2026-12");
+  expect(m.listar).toHaveBeenCalledWith(ana, { antesDe: undefined, filtros: { filtro: "salidas", q: "carlos", mes: "2026-12" } });
+});
+
+it("los filtros viajan también en las páginas siguientes", async () => {
+  const cursor = "0000000000000000001-0000000001";
+  await pedir(`?antesDe=${cursor}&filtro=credito`);
+  expect(m.listar).toHaveBeenCalledWith(ana, { antesDe: cursor, filtros: { filtro: "credito" } });
+});
+
+it("un filtro, mes o búsqueda fuera de lo esperado responde 400 y no consulta", async () => {
+  for (const q of ["?filtro=todo", "?mes=2026-13", `?q=${"x".repeat(41)}`]) {
+    const res = await pedir(q);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBeTruthy();
+  }
+  expect(m.listar).not.toHaveBeenCalled();
+});
