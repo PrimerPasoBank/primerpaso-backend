@@ -152,14 +152,12 @@ async function cerrarConfirmado(e: Envio, actorId: string | null, de: { nombre: 
       datos: { transfer_id: e.id, sender_id: e.sender_id, recipient_id: e.recipient_id, stroops: String(e.amount_stroops) },
     },
   ]);
-  await notificar(e.recipient_id, "transfer_received", {
-    transfer_id: e.id,
-    de: de.nombre,
-    handle: de.handle,
-    stroops: String(e.amount_stroops),
-    // Quien recibe sabe para qué es sin abrir nada ("Almuerzo", "Pasaje").
-    nota: e.note,
-  });
+  const base = { transfer_id: e.id, de: de.nombre, handle: de.handle, stroops: String(e.amount_stroops) };
+  // Si paga un cobro, quien cobra se entera de qué cobro le pagaron; si no,
+  // sabe para qué es sin abrir nada ("Almuerzo", "Pasaje").
+  await (e.payment_request_id
+    ? notificar(e.recipient_id, "request_paid", { ...base, concepto: e.note })
+    : notificar(e.recipient_id, "transfer_received", { ...base, nota: e.note }));
   return true;
 }
 

@@ -76,3 +76,10 @@ export async function pagadores(transferIds: string[]): Promise<Map<string, { no
   }
   return r;
 }
+
+/** Lo cobrado en [desde, hasta) y los cobros abiertos ahora, en una consulta. */
+export async function resumen(collectorId: string, desde: string, hasta: string) {
+  const { data, error } = await supabaseAdmin().rpc("resumen_cobros", { p_perfil: collectorId, p_desde: desde, p_hasta: hasta });
+  if (error || !data?.[0]) throw new ErrorApi("No pudimos calcular lo cobrado del mes. Intenta de nuevo", 503);
+  return data[0];
+}

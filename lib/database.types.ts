@@ -974,6 +974,7 @@ export type Database = {
           id: boolean;
           late_fee_bps: number;
           limite_diario_envio_usd: number;
+          maximo_cobros_abiertos: number;
           max_amount_usd: number;
           max_installments: number;
           max_ltv_bps: number;
@@ -992,6 +993,7 @@ export type Database = {
           id?: boolean;
           late_fee_bps?: number;
           limite_diario_envio_usd?: number;
+          maximo_cobros_abiertos?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
@@ -1009,6 +1011,7 @@ export type Database = {
           id?: boolean;
           late_fee_bps?: number;
           limite_diario_envio_usd?: number;
+          maximo_cobros_abiertos?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
@@ -1264,6 +1267,10 @@ export type Database = {
       resumen_movimientos: {
         Args: { p_perfil: string; p_desde: string; p_hasta: string };
         Returns: { entro: number; salio: number; cantidad: number }[];
+      };
+      resumen_cobros: {
+        Args: { p_perfil: string; p_desde: string; p_hasta: string };
+        Returns: { cobrado: number; pagos: number; abiertos: number; por_cobrar: number }[];
       };
       sesion_de: { Args: { p_id: string }; Returns: Json };
       limpiar_datos_viejos: { Args: { p_lote?: number }; Returns: Json };

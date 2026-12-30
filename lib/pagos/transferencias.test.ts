@@ -170,6 +170,14 @@ describe("enviar", () => {
     expect(m.avisos).toEqual([["carlos", "transfer_received", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000", nota: "materiales" })]]);
   });
 
+  it("si el envío paga un cobro, a quien cobra le avisa que le pagaron ese cobro", async () => {
+    const p = await prepararEnvio(ana, { ...datos, cobroId: "c1" });
+    await enviar(ana, { id: p.id, signedXdr: "h1" });
+    expect(m.avisos).toEqual([
+      ["carlos", "request_paid", expect.objectContaining({ de: "Ana Rojas", handle: "ana", stroops: "200000000", concepto: "materiales" })],
+    ]);
+  });
+
   it("rechaza otra transacción aunque pague lo mismo", async () => {
     const p = await prepararEnvio(ana, datos);
     await expect(enviar(ana, { id: p.id, signedXdr: "h999" })).rejects.toThrow("no corresponde");

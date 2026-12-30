@@ -19,12 +19,24 @@ export type Cobro = {
 /** Lo que ve quien abre el cobro: "vencido" no se guarda, se calcula. */
 export type EstadoVisible = "abierto" | "pagado" | "cancelado" | "rechazado" | "vencido";
 
+/** Quién cobra, tal como lo ve quien paga: solo su nombre y su @usuario. */
+export type Cobrador = { nombre: string; handle: string };
+
+/** Lo que ve cualquiera que abre el enlace: sin ids ni datos de la cuenta de quien cobra. */
+export type CobroPublico = {
+  codigo: string;
+  concepto: string;
+  /** null: quien paga elige el monto. */
+  stroops: string | null;
+  estado: EstadoVisible;
+  vence: string;
+  cobrador: Cobrador;
+};
+
 export const LARGO_CODIGO = 10;
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 export const DIAS_POR_DEFECTO = 7;
 export const DIAS_MAXIMO = 30;
-/** Cobros abiertos que una persona puede tener a la vez. */
-export const MAXIMO_ABIERTOS = 20;
 
 /**
  * Código del enlace y del QR: 10 caracteres al azar sin los que se confunden
@@ -55,6 +67,17 @@ export function estadoVisible(c: Pick<Cobro, "status" | "expires_at">, ahora: Da
   if (c.status === "cancelled") return "cancelado";
   if (c.status === "declined") return "rechazado";
   return new Date(c.expires_at) <= ahora ? "vencido" : "abierto";
+}
+
+export function vistaPublica(c: Cobro, cobrador: Cobrador, ahora: Date): CobroPublico {
+  return {
+    codigo: c.code,
+    concepto: c.concept,
+    stroops: c.amount_stroops === null ? null : String(c.amount_stroops),
+    estado: estadoVisible(c, ahora),
+    vence: c.expires_at,
+    cobrador,
+  };
 }
 
 /**

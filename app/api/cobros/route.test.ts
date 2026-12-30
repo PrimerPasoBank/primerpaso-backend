@@ -67,6 +67,11 @@ describe("/api/cobros/[codigo]", () => {
     expect(app.verCobro).toHaveBeenCalledWith("Abcdefghij");
   });
 
+  it("se puede guardar unos segundos en la caché compartida, porque no depende de la sesión", async () => {
+    const res = await uno.GET(new Request("http://x"), params("Abcdefghij"));
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=0, s-maxage=10, stale-while-revalidate=20");
+  });
+
   it("pagar y cancelar exigen sesión", async () => {
     sesion.mockResolvedValue(null);
     const pedido = new Request("http://x", { method: "POST", body: JSON.stringify({ clave: CLAVE }) });
