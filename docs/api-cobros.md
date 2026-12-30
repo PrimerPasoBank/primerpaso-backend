@@ -16,9 +16,11 @@ Todas responden JSON. Un error trae `{ "error": "<mensaje para mostrar>" }`.
 | --- | --- | --- |
 | `POST /api/cobros` | cliente | Crea un cobro |
 | `GET /api/cobros` | cliente | Los cobros propios, del más nuevo al más viejo (hasta 50) |
+| `GET /api/cobros/resumen` | cliente | Cuánto cobró en el mes y cuánto falta de los abiertos |
 | `GET /api/cobros/<codigo>` | no hace falta | Un cobro, para mostrarlo antes de pagar |
 | `POST /api/cobros/<codigo>/preparar` | cliente | Prepara el envío que lo paga |
 | `POST /api/cobros/<codigo>/cancelar` | cliente | Cancela un cobro propio abierto |
+| `GET`/`PUT /api/admin/maximo-cobros` | admin | Lee o cambia cuántos cobros abiertos puede tener una persona |
 
 ### Crear
 
@@ -29,7 +31,10 @@ POST /api/cobros
 
 - `monto` es opcional. Sin él, quien paga elige cuánto (una vaquita, una propina).
 - `dias`, de 1 a 30, es cuánto dura abierto. Si falta, 7.
-- Una persona puede tener hasta 20 cobros abiertos a la vez.
+- Una persona puede tener hasta 20 cobros abiertos a la vez. El admin cambia
+  ese número (de 1 a 200) con `PUT /api/admin/maximo-cobros` y
+  `{ "maximo": 30 }`; el cambio queda en la auditoría con el valor anterior y
+  rige en menos de 30 s.
 
 Responde `201` con `{ "cobro": Cobro }`.
 
@@ -52,6 +57,25 @@ Responde `201` con `{ "cobro": Cobro }`.
   guarda: se calcula con la fecha.
 - En `GET /api/cobros` cada cobro trae además `creado`, `pagadoEn` y
   `pagadoPor` (`{ nombre, handle }` de quien pagó, o `null`).
+- `GET /api/cobros/<codigo>` no lleva ids ni datos privados: es lo único que ve
+  quien abre el enlace. Tiene un límite de pedidos por IP y responde con
+  `Cache-Control: public, s-maxage=10, stale-while-revalidate=20`: un enlace
+  compartido en un grupo no golpea la base con cada visita, y un cobro pagado
+  se ve cerrado en segundos. La web también lo pide desde su servidor para
+  armar la vista previa del enlace en WhatsApp.
+
+### Resumen
+
+```json
+GET /api/cobros/resumen?mes=2026-12
+{ "resumen": { "mes": "2026-12", "cobrado": "237000000", "pagos": 3, "abiertos": 4, "porCobrar": "350000000" } }
+```
+
+- `mes` es opcional; sin él, el mes actual en La Paz.
+- `cobrado` y `pagos`: los pagos de cobros que llegaron en el mes.
+- `abiertos` y `porCobrar`: los cobros abiertos hoy y la suma de los que
+  tienen monto (los de monto libre cuentan como abiertos, pero no suman).
+- Lo calcula la base en una sola consulta (`resumen_cobros`, migración `0033`).
 
 ### Pagar
 
@@ -77,3 +101,8 @@ cierra. El segundo pago igual llega a quien cobra; se ve en sus movimientos.
 
 `payment_requests` está en Supabase Realtime: quien cobra puede escuchar sus
 cobros (RLS solo le deja ver los suyos) y mostrar "pagado" en cuanto pasa.
+
+Además, cuando se confirma el pago, quien cobra recibe un aviso
+`request_paid` con `{ transfer_id, de, handle, stroops, concepto }`: quién le
+pagó, cuánto y qué cobro. Un envío que no paga un cobro sigue llegando como
+`transfer_received`.
