@@ -2,6 +2,7 @@
 // lo paga con el motor de envíos. La base lo cierra al confirmarse el pago.
 import "server-only";
 import { ErrorApi } from "@/lib/comun/api";
+import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
 import { perfilDe } from "@/lib/pagos/repositorio";
 import { prepararEnvio } from "@/lib/pagos/transferencias";
 import type { Usuario } from "@/lib/seguridad/auth";
@@ -10,7 +11,6 @@ import {
   esCodigo,
   estadoVisible,
   generarCodigo,
-  MAXIMO_ABIERTOS,
   montoAPagar,
   motivoParaNoPagar,
   vencimiento,
@@ -54,8 +54,10 @@ function quienCobra(user: Usuario): CobroPublico["cobrador"] {
 
 export async function crearCobro(user: Usuario, d: NuevoCobro, ahora = new Date()): Promise<CobroPublico> {
   const cobrador = quienCobra(user);
-  if ((await abiertos(user.id, ahora)) >= MAXIMO_ABIERTOS) {
-    throw new ErrorApi(`Tienes ${MAXIMO_ABIERTOS} cobros abiertos. Cancela alguno para crear otro`, 409);
+  // El máximo lo fija el admin en los ajustes (20 por defecto).
+  const [maximo, cuantos] = await Promise.all([ajustes().then((a) => a.maximo_cobros_abiertos), abiertos(user.id, ahora)]);
+  if (cuantos >= maximo) {
+    throw new ErrorApi(`Tienes ${maximo} cobros abiertos. Cancela alguno para crear otro`, 409);
   }
   // Un código repetido es casi imposible; si pasa, se prueba con otro.
   for (let intento = 0; intento < 3; intento++) {

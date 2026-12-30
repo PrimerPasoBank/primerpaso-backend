@@ -23,8 +23,6 @@ export const LARGO_CODIGO = 10;
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 export const DIAS_POR_DEFECTO = 7;
 export const DIAS_MAXIMO = 30;
-/** Cobros abiertos que una persona puede tener a la vez. */
-export const MAXIMO_ABIERTOS = 20;
 
 /**
  * Código del enlace y del QR: 10 caracteres al azar sin los que se confunden

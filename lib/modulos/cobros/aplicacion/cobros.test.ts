@@ -7,11 +7,13 @@ const inicial = () => ({
   cobros: [] as Cobro[],
   colisiones: 0,
   envios: [] as unknown[],
+  maximo: 20,
 });
 const m = inicial();
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/comun/api", () => ({ ErrorApi: class extends Error {} }));
+vi.mock("@/lib/modulos/credito/adaptadores/ajustes", () => ({ ajustes: async () => ({ maximo_cobros_abiertos: m.maximo }) }));
 vi.mock("@/lib/pagos/repositorio", () => ({
   perfilDe: async (id: string) => ({ nombre: id === "ana" ? "Ana Rojas" : id, handle: id === "sin_handle" ? null : id }),
 }));
@@ -76,6 +78,13 @@ describe("crear un cobro", () => {
     await expect(crearCobro(ana, almuerzo, AHORA)).rejects.toThrow("20 cobros abiertos");
     // Los vencidos no cuentan.
     expect(await crearCobro(ana, almuerzo, new Date(AHORA.getTime() + 8 * 86_400_000))).toBeTruthy();
+  });
+
+  it("el máximo de abiertos es el que fijó el admin", async () => {
+    m.maximo = 2;
+    await crearCobro(ana, almuerzo, AHORA);
+    await crearCobro(ana, almuerzo, AHORA);
+    await expect(crearCobro(ana, almuerzo, AHORA)).rejects.toThrow("Tienes 2 cobros abiertos");
   });
 });
 
