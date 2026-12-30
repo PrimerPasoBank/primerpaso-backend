@@ -974,6 +974,7 @@ export type Database = {
           id: boolean;
           late_fee_bps: number;
           limite_diario_envio_usd: number;
+          maximo_cobros_abiertos: number;
           max_amount_usd: number;
           max_installments: number;
           max_ltv_bps: number;
@@ -992,6 +993,7 @@ export type Database = {
           id?: boolean;
           late_fee_bps?: number;
           limite_diario_envio_usd?: number;
+          maximo_cobros_abiertos?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
@@ -1009,6 +1011,7 @@ export type Database = {
           id?: boolean;
           late_fee_bps?: number;
           limite_diario_envio_usd?: number;
+          maximo_cobros_abiertos?: number;
           max_amount_usd?: number;
           max_installments?: number;
           max_ltv_bps?: number;
