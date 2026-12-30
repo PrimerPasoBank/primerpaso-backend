@@ -9,27 +9,19 @@ import type { Usuario } from "@/lib/seguridad/auth";
 import { abiertos, cancelar, deCobrador, insertar, pagadores, porCodigo } from "@/lib/modulos/cobros/adaptadores/repositorio";
 import {
   esCodigo,
-  estadoVisible,
   generarCodigo,
   montoAPagar,
   motivoParaNoPagar,
   vencimiento,
+  vistaPublica,
+  type Cobrador,
   type Cobro,
-  type EstadoVisible,
+  type CobroPublico,
 } from "@/lib/modulos/cobros/dominio/cobro";
 
 export type NuevoCobro = { stroops: bigint | null; concepto: string; dias?: number };
 
-/** Lo que ve cualquiera que abre el enlace: sin datos de la cuenta de quien cobra. */
-export type CobroPublico = {
-  codigo: string;
-  concepto: string;
-  /** null: quien paga elige el monto. */
-  stroops: string | null;
-  estado: EstadoVisible;
-  vence: string;
-  cobrador: { nombre: string; handle: string };
-};
+export type { CobroPublico };
 
 export type CobroPropio = CobroPublico & {
   creado: string;
@@ -37,16 +29,7 @@ export type CobroPropio = CobroPublico & {
   pagadoPor: { nombre: string; handle: string | null } | null;
 };
 
-const publico = (c: Cobro, cobrador: CobroPublico["cobrador"], ahora: Date): CobroPublico => ({
-  codigo: c.code,
-  concepto: c.concept,
-  stroops: c.amount_stroops === null ? null : String(c.amount_stroops),
-  estado: estadoVisible(c, ahora),
-  vence: c.expires_at,
-  cobrador,
-});
-
-function quienCobra(user: Usuario): CobroPublico["cobrador"] {
+function quienCobra(user: Usuario): Cobrador {
   if (!user.handle) throw new ErrorApi("Elige tu usuario para poder cobrar", 409);
   if (!user.wallet) throw new ErrorApi("Activa tu cuenta para poder cobrar", 409);
   return { nombre: user.fullName?.trim() || `@${user.handle}`, handle: user.handle };
@@ -69,7 +52,7 @@ export async function crearCobro(user: Usuario, d: NuevoCobro, ahora = new Date(
       concept: d.concepto,
       expires_at: vencimiento(ahora, d.dias).toISOString(),
     });
-    if (c) return publico(c, cobrador, ahora);
+    if (c) return vistaPublica(c, cobrador, ahora);
   }
   throw new ErrorApi("No pudimos crear el cobro. Intenta de nuevo", 503);
 }
@@ -80,7 +63,7 @@ async function cobroExistente(codigo: string): Promise<Cobro> {
   return c;
 }
 
-async function cobradorDe(c: Cobro): Promise<CobroPublico["cobrador"]> {
+async function cobradorDe(c: Cobro): Promise<Cobrador> {
   const p = await perfilDe(c.collector_id);
   if (!p.handle) throw new ErrorApi("Quien te cobra ya no tiene usuario. Pídele que te mande un cobro nuevo", 409);
   return { nombre: p.nombre, handle: p.handle };
@@ -88,7 +71,7 @@ async function cobradorDe(c: Cobro): Promise<CobroPublico["cobrador"]> {
 
 export async function verCobro(codigo: string, ahora = new Date()): Promise<CobroPublico> {
   const c = await cobroExistente(codigo);
-  return publico(c, await cobradorDe(c), ahora);
+  return vistaPublica(c, await cobradorDe(c), ahora);
 }
 
 export async function misCobros(user: Usuario, ahora = new Date()): Promise<CobroPropio[]> {
@@ -96,7 +79,7 @@ export async function misCobros(user: Usuario, ahora = new Date()): Promise<Cobr
   const quien = await pagadores(lista.flatMap((c) => (c.transfer_id ? [c.transfer_id] : [])));
   const cobrador = { nombre: user.fullName?.trim() || `@${user.handle}`, handle: user.handle ?? "" };
   return lista.map((c) => ({
-    ...publico(c, cobrador, ahora),
+    ...vistaPublica(c, cobrador, ahora),
     creado: c.created_at,
     pagadoEn: c.paid_at,
     pagadoPor: c.transfer_id ? (quien.get(c.transfer_id) ?? null) : null,
