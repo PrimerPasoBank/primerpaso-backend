@@ -15,6 +15,9 @@ export const PLAN_FAMILIA = {
   minimoDeFamilias: 10,
 } as const;
 
+/** Estamos en el piloto: el plan Familia todavía no se cobra. */
+export const EN_PILOTO = true;
+
 /** Quien está activo en una familia tiene el plan Familia. */
 export const planDe = (p: { enFamilia: boolean }): Plan => (p.enFamilia ? "familia" : "gratis");
 

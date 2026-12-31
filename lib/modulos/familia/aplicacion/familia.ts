@@ -24,8 +24,10 @@ import {
   motivoParaNoInvitar,
   motivoParaNoQuitar,
   nombreDeFamilia,
+  nombreSugerido,
   type Miembro,
 } from "@/lib/modulos/familia/dominio/familia";
+import { cobroMensual, EN_PILOTO, PLAN_FAMILIA } from "@/lib/negocio/planes";
 
 export type MiembroVisible = {
   id: string;
@@ -37,9 +39,20 @@ export type MiembroVisible = {
   /** Es la persona que pregunta. */
   yo: boolean;
 };
+/** El plan de quien está en una familia (docs/negocio-precios.md). */
+export type PlanVisible = { nombre: "Familia"; precioCentavos: number; enPiloto: boolean; cobroMensual: number };
 export type MiFamilia = {
-  familia: (Familia & { miembros: MiembroVisible[]; soyDueno: boolean; maximo: number }) | null;
+  familia: (Familia & { miembros: MiembroVisible[]; soyDueno: boolean; maximo: number; plan: PlanVisible }) | null;
+  /** Sin familia: un nombre para empezar, con su apellido ("Familia Rojas"). */
+  sugerido: string | null;
   invitaciones: { familiaId: string; nombre: string; invitadoPor: { nombre: string; handle: string | null } | null; creada: string }[];
+};
+
+const PLAN: PlanVisible = {
+  nombre: "Familia",
+  precioCentavos: PLAN_FAMILIA.centavos,
+  enPiloto: EN_PILOTO,
+  cobroMensual: cobroMensual("familia", { piloto: EN_PILOTO }),
 };
 
 async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible[]> {
@@ -65,7 +78,7 @@ export async function verFamilia(user: Usuario): Promise<MiFamilia> {
     const p = i.invitadoPor ? quien.get(i.invitadoPor) : undefined;
     return { familiaId: i.familia.id, nombre: i.familia.nombre, invitadoPor: p ? { nombre: p.nombre, handle: p.handle } : null, creada: i.creada };
   });
-  if (!familia) return { familia: null, invitaciones };
+  if (!familia) return { familia: null, invitaciones, sugerido: nombreSugerido(user.fullName) };
   const miembros = await miembrosDe(familia.id);
   return {
     familia: {
@@ -73,8 +86,10 @@ export async function verFamilia(user: Usuario): Promise<MiFamilia> {
       miembros: await visibles(miembros, user.id),
       soyDueno: miembros.some((m) => m.profile_id === user.id && m.role === "owner"),
       maximo: MAXIMO_MIEMBROS,
+      plan: PLAN,
     },
     invitaciones,
+    sugerido: null,
   };
 }
 

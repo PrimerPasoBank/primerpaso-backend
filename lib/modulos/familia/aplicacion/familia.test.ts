@@ -87,6 +87,15 @@ describe("crear e invitar", () => {
     await expect(app.crearFamilia(carlos, "  ")).rejects.toThrow(/nombre/);
   });
 
+  it("sin familia sugiere un nombre con su apellido; con familia dice su plan, gratis en el piloto", async () => {
+    const rojas = { ...ana, fullName: "Ana María Rojas Quispe" } as Usuario;
+    expect((await app.verFamilia(rojas)).sugerido).toBe("Familia Rojas");
+    expect((await app.verFamilia(ana)).sugerido).toBeNull();
+    const r = await app.crearFamilia(rojas, "Familia Rojas");
+    expect(r.familia?.plan).toEqual({ nombre: "Familia", precioCentavos: 299, enPiloto: true, cobroMensual: 0 });
+    expect(r.sugerido).toBeNull();
+  });
+
   it("invita por @usuario y le avisa; un usuario que no existe se explica", async () => {
     await app.crearFamilia(ana, "Rojas");
     const r = await app.invitarAFamilia(ana, "carlos");
