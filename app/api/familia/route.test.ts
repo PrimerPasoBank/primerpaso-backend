@@ -17,6 +17,7 @@ const familia = {
   rechazarInvitacion: vi.fn(async () => VACIA),
   salirDeFamilia: vi.fn(async () => VACIA),
   quitarDeFamilia: vi.fn(async () => VACIA),
+  pasarAdministracion: vi.fn(async () => VACIA),
 };
 const pedidos = {
   pedirDinero: vi.fn(async () => ({ codigo: "Abcdefghij" })),
@@ -33,6 +34,7 @@ const invitar = await import("@/app/api/familia/invitaciones/route");
 const aceptar = await import("@/app/api/familia/invitaciones/[familiaId]/aceptar/route");
 const quitar = await import("@/app/api/familia/miembros/[perfilId]/route");
 const salir = await import("@/app/api/familia/salir/route");
+const administracion = await import("@/app/api/familia/administracion/route");
 const pedir = await import("@/app/api/familia/pedidos/route");
 const rechazar = await import("@/app/api/familia/pedidos/[codigo]/rechazar/route");
 const garantes = await import("@/app/api/familia/garantes/route");
@@ -80,6 +82,22 @@ describe("/api/familia", () => {
     const res = await quitar.DELETE(new Request("http://x", { method: "DELETE" }), { params: Promise.resolve({ perfilId: ID }) });
     expect(res.status).toBe(200);
     expect(familia.quitarDeFamilia).toHaveBeenCalledWith(ana, ID);
+  });
+});
+
+describe("/api/familia/administracion", () => {
+  it("pasa la administración a un id válido; uno inventado no llega a la base", async () => {
+    expect((await administracion.POST(post({ perfilId: ID.toUpperCase() }))).status).toBe(200);
+    expect(familia.pasarAdministracion).toHaveBeenCalledWith(ana, ID);
+    for (const perfilId of ["ana", "", undefined]) {
+      expect((await administracion.POST(post({ perfilId }))).status).toBe(404);
+    }
+    expect(familia.pasarAdministracion).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin sesión no se puede", async () => {
+    sesion.mockResolvedValue(null);
+    expect((await administracion.POST(post({ perfilId: ID }))).status).toBe(401);
   });
 });
 
