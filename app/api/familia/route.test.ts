@@ -27,6 +27,8 @@ const pedidos = {
 };
 vi.mock("@/lib/modulos/familia/aplicacion/familia", () => familia);
 vi.mock("@/lib/modulos/familia/aplicacion/pedidos", () => pedidos);
+const resumenDeFamilia = vi.fn(async (_u: unknown, mes: string) => ({ mes, envios: 2, movido: "15000000", pedidos: 1, pagados: 1, rechazados: 0 }));
+vi.mock("@/lib/modulos/familia/aplicacion/resumen", () => ({ resumenDeFamilia }));
 const garantesPosibles = vi.fn(async () => [{ id: "c", nombre: "Carlos", handle: "carlos", puede: true, motivo: null }]);
 vi.mock("@/lib/modulos/credito/aplicacion/garante", () => ({ garantesPosibles }));
 
@@ -36,6 +38,7 @@ const aceptar = await import("@/app/api/familia/invitaciones/[familiaId]/aceptar
 const quitar = await import("@/app/api/familia/miembros/[perfilId]/route");
 const salir = await import("@/app/api/familia/salir/route");
 const administracion = await import("@/app/api/familia/administracion/route");
+const resumen = await import("@/app/api/familia/resumen/route");
 const pedir = await import("@/app/api/familia/pedidos/route");
 const rechazar = await import("@/app/api/familia/pedidos/[codigo]/rechazar/route");
 const garantes = await import("@/app/api/familia/garantes/route");
@@ -103,6 +106,22 @@ describe("límite mensual de un miembro", () => {
       expect(res.status, String(limite)).toBe(400);
     }
     expect(familia.ponerLimite).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/familia/resumen", () => {
+  it("da el resumen del mes pedido, sin guardarlo en caché", async () => {
+    const res = await resumen.GET(new Request("http://x/api/familia/resumen?mes=2026-11"));
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect((await res.json()).resumen).toMatchObject({ mes: "2026-11", envios: 2 });
+    expect(resumenDeFamilia).toHaveBeenCalledWith(ana, "2026-11");
+  });
+
+  it("un mes mal escrito se explica; sin sesión no se ve", async () => {
+    expect((await resumen.GET(new Request("http://x/api/familia/resumen?mes=dic"))).status).toBe(400);
+    sesion.mockResolvedValue(null);
+    expect((await resumen.GET(new Request("http://x/api/familia/resumen"))).status).toBe(401);
+    expect(resumenDeFamilia).not.toHaveBeenCalled();
   });
 });
 
