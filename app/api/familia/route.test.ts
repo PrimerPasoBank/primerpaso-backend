@@ -18,6 +18,7 @@ const familia = {
   salirDeFamilia: vi.fn(async () => VACIA),
   quitarDeFamilia: vi.fn(async () => VACIA),
   pasarAdministracion: vi.fn(async () => VACIA),
+  ponerLimite: vi.fn(async () => VACIA),
 };
 const pedidos = {
   pedirDinero: vi.fn(async () => ({ codigo: "Abcdefghij" })),
@@ -82,6 +83,26 @@ describe("/api/familia", () => {
     const res = await quitar.DELETE(new Request("http://x", { method: "DELETE" }), { params: Promise.resolve({ perfilId: ID }) });
     expect(res.status).toBe(200);
     expect(familia.quitarDeFamilia).toHaveBeenCalledWith(ana, ID);
+  });
+});
+
+describe("límite mensual de un miembro", () => {
+  const put = (body: unknown) => new Request("http://x", { method: "PUT", body: JSON.stringify(body) });
+  const enId = { params: Promise.resolve({ perfilId: ID }) };
+
+  it("el dueño pone un monto en dólares, o null para quitarlo", async () => {
+    expect((await quitar.PUT(put({ limite: "50" }), enId)).status).toBe(200);
+    expect(familia.ponerLimite).toHaveBeenLastCalledWith(ana, ID, 500_000_000n);
+    expect((await quitar.PUT(put({ limite: null }), enId)).status).toBe(200);
+    expect(familia.ponerLimite).toHaveBeenLastCalledWith(ana, ID, null);
+  });
+
+  it("un monto que no sirve se explica y no llega a la base", async () => {
+    for (const limite of ["0", "abc", "-5", undefined]) {
+      const res = await quitar.PUT(put({ limite }), enId);
+      expect(res.status, String(limite)).toBe(400);
+    }
+    expect(familia.ponerLimite).not.toHaveBeenCalled();
   });
 });
 

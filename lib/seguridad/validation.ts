@@ -124,6 +124,26 @@ export const familiaSchema = z.object({
 /** Invitar a alguien a la familia. */
 export const invitarFamiliaSchema = z.object({ handle: handleDeOtro });
 
+/** Límite mensual de un miembro: un monto mayor a cero, o null para quitarlo. */
+export const limiteMiembroSchema = z.object({
+  limite: z.union(
+    [
+      z.null(),
+      z.string().transform((texto, ctx) => {
+        try {
+          const stroops = textoAStroops(texto);
+          if (stroops > 0n) return stroops;
+          ctx.addIssue({ code: "custom", message: "El límite tiene que ser mayor a cero" });
+        } catch (e) {
+          ctx.addIssue({ code: "custom", message: (e as Error).message });
+        }
+        return z.NEVER;
+      }),
+    ],
+    { error: "Escribe el límite en dólares, o quítalo" },
+  ),
+});
+
 /** Pedir dinero a alguien de la familia: el monto es obligatorio. */
 export const pedidoSchema = z.object({
   handle: handleDeOtro,
