@@ -7,6 +7,8 @@ import {
   motivoParaNoPasar,
   motivoParaNoLimitar,
   motivoPorLimite,
+  motivoPorPedidosAbiertos,
+  puedeVerLimite,
   motivoAlAceptar,
   motivoParaNoInvitar,
   motivoParaNoPedir,
@@ -164,5 +166,24 @@ describe("límite mensual por miembro", () => {
     expect(motivoPorLimite({ limite: usd(50), pedido: usd(50), monto: usd(1) })).toBe(
       "Tu familia te puso un límite de $ 50,00 al mes para pedir y ya lo usaste. Se renueva el 1 del mes que viene",
     );
+  });
+});
+
+describe("reglas que antes vivían en la aplicación", () => {
+  const fila = (profile_id: string, role: string, limite: number | null = null) => ({
+    profile_id, role, status: "active", joined_at: "x", created_at: "x", monthly_limit_stroops: limite,
+  });
+  const fam = [fila("ana", "owner"), fila("carlos", "member", 500), fila("luis", "member", 300), fila("sofia", "member")];
+
+  it("el límite de alguien lo ven el dueño y esa persona; sin límite no hay nada que ver", () => {
+    expect(puedeVerLimite(fam, "ana", fam[1])).toBe(true);
+    expect(puedeVerLimite(fam, "carlos", fam[1])).toBe(true);
+    expect(puedeVerLimite(fam, "luis", fam[1])).toBe(false);
+    expect(puedeVerLimite(fam, "ana", fam[3])).toBe(false);
+  });
+
+  it("con 10 pedidos abiertos no se pide otro", () => {
+    expect(motivoPorPedidosAbiertos(9)).toBeNull();
+    expect(motivoPorPedidosAbiertos(10)).toBe("Tienes 10 pedidos abiertos. Espera a que te respondan o cancela alguno");
   });
 });

@@ -18,7 +18,7 @@ import {
   rechazar,
   type PerfilCorto,
 } from "@/lib/modulos/familia/adaptadores/repositorio";
-import { MAXIMO_PEDIDOS, motivoDeRechazo, motivoParaNoPedir, motivoPorLimite } from "@/lib/modulos/familia/dominio/familia";
+import { motivoDeRechazo, motivoParaNoPedir, motivoPorLimite, motivoPorPedidosAbiertos } from "@/lib/modulos/familia/dominio/familia";
 import { mesDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
 import { firma } from "@/lib/modulos/familia/aplicacion/firma";
 
@@ -74,9 +74,8 @@ export async function pedirDinero(
     const tope = motivoPorLimite({ limite: BigInt(limite), pedido: BigInt(pedido), monto: d.stroops });
     if (tope) throw new ErrorApi(tope, 409);
   }
-  if ((await pedidosAbiertos(user.id, ahora)) >= MAXIMO_PEDIDOS) {
-    throw new ErrorApi(`Tienes ${MAXIMO_PEDIDOS} pedidos abiertos. Espera a que te respondan o cancela alguno`, 409);
-  }
+  const demasiados = motivoPorPedidosAbiertos(await pedidosAbiertos(user.id, ahora));
+  if (demasiados) throw new ErrorApi(demasiados, 409);
   for (let intento = 0; intento < 3; intento++) {
     const c = await insertar({
       code: generarCodigo(),

@@ -27,6 +27,7 @@ import {
   motivoAlSalir,
   motivoParaNoPasar,
   motivoParaNoLimitar,
+  puedeVerLimite,
   motivoParaNoInvitar,
   motivoParaNoQuitar,
   nombreDeFamilia,
@@ -68,8 +69,7 @@ const PLAN: PlanVisible = {
 };
 
 async function visibles(miembros: Miembro[], yo: string, ahora = new Date()): Promise<MiembroVisible[]> {
-  const soyDueno = miembros.some((m) => m.profile_id === yo && m.role === "owner");
-  const veLimite = (m: Miembro) => (soyDueno || m.profile_id === yo) && !!m.monthly_limit_stroops;
+  const veLimite = (m: Miembro) => puedeVerLimite(miembros, yo, m);
   // Lo usado solo se consulta para quien tiene un límite que se puede ver.
   const desde = rangoDelMes(mesDe(ahora)).desde;
   const conLimite = miembros.filter(veLimite);

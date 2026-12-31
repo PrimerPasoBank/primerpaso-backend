@@ -115,6 +115,17 @@ export function motivoPorLimite(d: { limite: bigint | null; pedido: bigint; mont
   return queda > 0n ? `${base}. Este mes te quedan ${dinero(queda)}` : `${base} y ya lo usaste. Se renueva el 1 del mes que viene`;
 }
 
+/** El límite de un miembro lo ven el dueño y ese miembro, si tiene uno. */
+export function puedeVerLimite(miembros: Miembro[], yo: string, m: Miembro): boolean {
+  if (!m.monthly_limit_stroops) return false;
+  return m.profile_id === yo || miembros.some((x) => x.profile_id === yo && x.role === "owner");
+}
+
+/** Motivo por el que no se puede pedir otra vez: demasiados pedidos abiertos. */
+export function motivoPorPedidosAbiertos(abiertos: number): string | null {
+  return abiertos >= MAXIMO_PEDIDOS ? `Tienes ${MAXIMO_PEDIDOS} pedidos abiertos. Espera a que te respondan o cancela alguno` : null;
+}
+
 /** Mensaje para cada respuesta de salir_de_familia. */
 export function motivoAlSalir(resultado: string): string | null {
   switch (resultado) {
