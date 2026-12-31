@@ -60,9 +60,9 @@ export type Database = {
         ];
       };
       payment_requests: {
-        Row: { id: string; code: string; collector_id: string; payer_id: string | null; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string };
-        Insert: { id?: string; code: string; collector_id: string; payer_id?: string | null; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string };
-        Update: { status?: string; transfer_id?: string | null; paid_at?: string | null };
+        Row: { id: string; code: string; collector_id: string; payer_id: string | null; amount_stroops: number | null; concept: string; expires_at: string; status: string; transfer_id: string | null; paid_at: string | null; created_at: string; decline_reason: string | null };
+        Insert: { id?: string; code: string; collector_id: string; payer_id?: string | null; amount_stroops?: number | null; concept: string; expires_at: string; status?: string; transfer_id?: string | null; paid_at?: string | null; created_at?: string; decline_reason?: string | null };
+        Update: { status?: string; transfer_id?: string | null; paid_at?: string | null; decline_reason?: string | null };
         Relationships: [
           { foreignKeyName: "payment_requests_collector_id_fkey"; columns: ["collector_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
           { foreignKeyName: "payment_requests_payer_id_fkey"; columns: ["payer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
