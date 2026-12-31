@@ -13,11 +13,13 @@ import {
   pedidosAbiertos,
   pedidosDe,
   pedidosPara,
+  pedidoDelMes,
   perfiles,
   rechazar,
   type PerfilCorto,
 } from "@/lib/modulos/familia/adaptadores/repositorio";
-import { MAXIMO_PEDIDOS, motivoDeRechazo, motivoParaNoPedir } from "@/lib/modulos/familia/dominio/familia";
+import { MAXIMO_PEDIDOS, motivoDeRechazo, motivoParaNoPedir, motivoPorLimite } from "@/lib/modulos/familia/dominio/familia";
+import { mesDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
 
 export type Pedido = {
   codigo: string;
@@ -61,8 +63,16 @@ export async function pedirDinero(
   const familia = await familiaDe(user.id);
   const pagador = await buscarPorHandle(d.handle);
   if (!pagador) throw new ErrorApi("No encontramos ese usuario. Revisa que esté bien escrito", 404);
-  const motivo = motivoParaNoPedir(familia ? await miembrosDe(familia.id) : [], user.id, pagador.id);
+  const miembros = familia ? await miembrosDe(familia.id) : [];
+  const motivo = motivoParaNoPedir(miembros, user.id, pagador.id);
   if (motivo) throw new ErrorApi(motivo, 409);
+  // Límite mensual que puso el dueño: solo se consulta lo pedido si hay límite.
+  const limite = miembros.find((x) => x.profile_id === user.id)?.monthly_limit_stroops ?? null;
+  if (limite !== null) {
+    const pedido = await pedidoDelMes(user.id, rangoDelMes(mesDe(ahora)).desde);
+    const tope = motivoPorLimite({ limite: BigInt(limite), pedido: BigInt(pedido), monto: d.stroops });
+    if (tope) throw new ErrorApi(tope, 409);
+  }
   if ((await pedidosAbiertos(user.id, ahora)) >= MAXIMO_PEDIDOS) {
     throw new ErrorApi(`Tienes ${MAXIMO_PEDIDOS} pedidos abiertos. Espera a que te respondan o cancela alguno`, 409);
   }

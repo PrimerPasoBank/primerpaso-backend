@@ -4,7 +4,15 @@ import { PLAN_FAMILIA } from "@/lib/negocio/planes";
 
 export type Rol = "owner" | "member";
 export type EstadoMiembro = "invited" | "active";
-export type Miembro = { profile_id: string; role: Rol | string; status: EstadoMiembro | string; joined_at: string | null; created_at: string };
+export type Miembro = {
+  profile_id: string;
+  role: Rol | string;
+  status: EstadoMiembro | string;
+  joined_at: string | null;
+  created_at: string;
+  /** Cuánto puede pedir en un mes (lo pone el dueño). null: sin límite. */
+  monthly_limit_stroops?: number | null;
+};
 
 /** Personas por familia, contando al dueño (el plan Familia es "hasta 5"). */
 export const MAXIMO_MIEMBROS = PLAN_FAMILIA.personas;

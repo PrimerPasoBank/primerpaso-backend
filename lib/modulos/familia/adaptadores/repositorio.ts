@@ -39,7 +39,7 @@ export async function familiaDe(perfilId: string): Promise<Familia | null> {
 export async function miembrosDe(familiaId: string): Promise<Miembro[]> {
   const { data, error } = await supabaseAdmin()
     .from("family_members")
-    .select("profile_id, role, status, joined_at, created_at")
+    .select("profile_id, role, status, joined_at, created_at, monthly_limit_stroops")
     .eq("family_id", familiaId)
     .order("created_at");
   if (error) throw sinBase();
@@ -118,6 +118,27 @@ export async function quitarMiembro(familiaId: string, perfilId: string): Promis
     .delete()
     .eq("family_id", familiaId)
     .eq("profile_id", perfilId)
+    .eq("role", "member")
+    .select("profile_id");
+  if (error) throw sinBase();
+  return data.length > 0;
+}
+
+/** Lo que la persona pidió desde `desde` (pedidos abiertos y pagados). */
+export async function pedidoDelMes(perfilId: string, desde: string): Promise<number> {
+  const { data, error } = await supabaseAdmin().rpc("pedido_del_mes", { p_perfil: perfilId, p_desde: desde });
+  if (error) throw sinBase();
+  return Number(data ?? 0);
+}
+
+/** Pone o quita (null) el límite mensual de un miembro activo que no es el dueño. false si ya no estaba. */
+export async function ponerLimite(familiaId: string, perfilId: string, stroops: number | null): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from("family_members")
+    .update({ monthly_limit_stroops: stroops })
+    .eq("family_id", familiaId)
+    .eq("profile_id", perfilId)
+    .eq("status", "active")
     .eq("role", "member")
     .select("profile_id");
   if (error) throw sinBase();

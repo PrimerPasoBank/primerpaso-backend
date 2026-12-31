@@ -71,6 +71,11 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
     m.filas.splice(i, 1);
     return "ok";
   },
+  ponerLimite: async (fid: string, id: string, stroops: number | null) => {
+    const f = m.filas.find((x) => x.family_id === fid && x.profile_id === id && x.status === "active" && x.role === "member");
+    if (f) f.monthly_limit_stroops = stroops;
+    return Boolean(f);
+  },
   pasar: async (fid: string, dueno: string, nuevo: string) => {
     const d = m.filas.find((x) => x.family_id === fid && x.profile_id === dueno && x.role === "owner");
     const n = m.filas.find((x) => x.family_id === fid && x.profile_id === nuevo && x.status === "active");
@@ -161,6 +166,23 @@ describe("aceptar, rechazar, salir y quitar", () => {
     expect(r.familia?.soyDueno).toBe(false);
     expect(m.avisos).toEqual([["carlos", "family_owner_changed", { familia: "Rojas", por: "ana" }]]);
     expect((await app.salirDeFamilia(ana)).familia).toBeNull();
+  });
+
+  it("el dueño pone un límite mensual; el miembro ve el suyo, los demás no lo ven", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    await app.aceptarInvitacion(luis, "f1");
+    m.avisos = [];
+    await expect(app.ponerLimite(carlos, "luis", 100_000_000n)).rejects.toThrow(/Solo quien administra/);
+    const r = await app.ponerLimite(ana, "carlos", 500_000_000n);
+    expect(r.familia?.miembros.find((x) => x.id === "carlos")?.limite).toBe("500000000");
+    expect(m.avisos).toEqual([["carlos", "family_limit_changed", { limite: "500000000", por: "ana" }]]);
+    const deCarlos = (await app.verFamilia(carlos)).familia!.miembros;
+    expect(deCarlos.find((x) => x.id === "carlos")?.limite).toBe("500000000");
+    const deLuis = (await app.verFamilia(luis)).familia!.miembros;
+    expect(deLuis.find((x) => x.id === "carlos")?.limite).toBeNull();
+    await app.ponerLimite(ana, "carlos", null);
+    expect((await app.verFamilia(carlos)).familia!.miembros.find((x) => x.id === "carlos")?.limite).toBeNull();
+    expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana" }]);
   });
 
   it("al salir, los que quedan reciben un aviso", async () => {

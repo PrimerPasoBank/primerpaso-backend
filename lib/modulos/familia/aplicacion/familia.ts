@@ -13,6 +13,7 @@ import {
   invitar,
   miembrosDe,
   pasar,
+  ponerLimite as guardarLimite,
   perfiles,
   quitarMiembro,
   salir,
@@ -24,6 +25,7 @@ import {
   motivoAlAceptar,
   motivoAlSalir,
   motivoParaNoPasar,
+  motivoParaNoLimitar,
   motivoParaNoInvitar,
   motivoParaNoQuitar,
   nombreDeFamilia,
@@ -41,6 +43,8 @@ export type MiembroVisible = {
   desde: string;
   /** Es la persona que pregunta. */
   yo: boolean;
+  /** Límite mensual para pedir, en stroops. Solo lo ven el dueño y el propio miembro. */
+  limite: string | null;
 };
 /** El plan de quien está en una familia (docs/negocio-precios.md). */
 export type PlanVisible = { nombre: "Familia"; precioCentavos: number; enPiloto: boolean; cobroMensual: number };
@@ -60,6 +64,7 @@ const PLAN: PlanVisible = {
 
 async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible[]> {
   const quien = await perfiles(miembros.map((m) => m.profile_id));
+  const soyDueno = miembros.some((m) => m.profile_id === yo && m.role === "owner");
   return miembros.map((m) => {
     const p = quien.get(m.profile_id);
     return {
@@ -70,6 +75,7 @@ async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible
       estado: m.status === "active" ? "activo" : "invitado",
       desde: m.joined_at ?? m.created_at,
       yo: m.profile_id === yo,
+      limite: (soyDueno || m.profile_id === yo) && m.monthly_limit_stroops ? String(m.monthly_limit_stroops) : null,
     };
   });
 }
@@ -156,6 +162,20 @@ export async function pasarAdministracion(user: Usuario, perfilId: string): Prom
   if (r !== "ok") throw new ErrorApi(r === "no_es_dueno" ? "Ya no administras esta familia" : "Esa persona ya no está en tu familia", 409);
   await auditar(user.id, "family_owner_changed", "family", familia.id, { nuevo: perfilId });
   await notificar(perfilId, "family_owner_changed", { familia: familia.nombre, por: user.handle ?? null });
+  return verFamilia(user);
+}
+
+/** El dueño pone (o quita, con null) cuánto puede pedir un miembro al mes. */
+export async function ponerLimite(user: Usuario, perfilId: string, stroops: bigint | null): Promise<MiFamilia> {
+  const { familia, miembros } = await laMia(user);
+  const motivo = motivoParaNoLimitar(miembros, user.id, perfilId);
+  if (motivo) throw new ErrorApi(motivo, 409);
+  if (!(await guardarLimite(familia.id, perfilId, stroops === null ? null : Number(stroops)))) {
+    throw new ErrorApi("Esa persona ya no está en tu familia", 409);
+  }
+  const limite = stroops === null ? null : String(stroops);
+  await auditar(user.id, "family_limit_changed", "family", familia.id, { miembro: perfilId, limite });
+  await notificar(perfilId, "family_limit_changed", { limite, por: user.handle ?? null });
   return verFamilia(user);
 }
 

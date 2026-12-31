@@ -7,6 +7,7 @@ const inicial = () => ({
   cobros: [] as Cobro[],
   avisos: [] as [string, string, unknown][],
   miembros: ["ana", "carlos"],
+  limites: {} as Record<string, number>,
   busquedas: [] as string[][],
 });
 const m = inicial();
@@ -32,7 +33,16 @@ vi.mock("@/lib/modulos/cobros/adaptadores/repositorio", () => ({
 vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   familiaDe: async (id: string) => (m.miembros.includes(id) ? { id: "f1", nombre: "Rojas", creada: "" } : null),
   miembrosDe: async () =>
-    m.miembros.map((id) => ({ profile_id: id, role: id === "ana" ? "owner" : "member", status: "active", joined_at: "", created_at: "" })),
+    m.miembros.map((id) => ({
+      profile_id: id,
+      role: id === "ana" ? "owner" : "member",
+      status: "active",
+      joined_at: "",
+      created_at: "",
+      monthly_limit_stroops: m.limites[id] ?? null,
+    })),
+  pedidoDelMes: async (id: string) =>
+    m.cobros.filter((c) => c.collector_id === id && ["open", "paid"].includes(c.status)).reduce((s, c) => s + (c.amount_stroops ?? 0), 0),
   pedidosAbiertos: async (id: string) => m.cobros.filter((c) => c.collector_id === id && c.status === "open").length,
   pedidosPara: async (id: string) => m.cobros.filter((c) => c.payer_id === id),
   pedidosDe: async (id: string) => m.cobros.filter((c) => c.collector_id === id),
@@ -73,6 +83,31 @@ describe("pedir dinero", () => {
   it("no más de 10 pedidos abiertos a la vez", async () => {
     for (let i = 0; i < 10; i++) await pedirDinero(carlos, pasaje, AHORA);
     await expect(pedirDinero(carlos, pasaje, AHORA)).rejects.toThrow(/10 pedidos abiertos/);
+  });
+});
+
+describe("límite mensual", () => {
+  it("un pedido que pasa el límite del miembro se frena; uno que entra, no", async () => {
+    m.limites.carlos = 600_000_000; // $ 60
+    await pedirDinero(carlos, pasaje, AHORA); // $ 50
+    await expect(pedirDinero(carlos, { ...pasaje, stroops: 200_000_000n }, AHORA)).rejects.toThrow(
+      "Tu familia te puso un límite de $ 60,00 al mes para pedir. Este mes te quedan $ 10,00",
+    );
+    await pedirDinero(carlos, { ...pasaje, stroops: 100_000_000n }, AHORA); // justo $ 60
+    expect(m.cobros).toHaveLength(2);
+  });
+
+  it("un pedido rechazado no gasta el límite", async () => {
+    m.limites.carlos = 500_000_000;
+    const p = await pedirDinero(carlos, pasaje, AHORA);
+    await rechazarPedido(ana, p.codigo);
+    await pedirDinero(carlos, pasaje, AHORA);
+    expect(m.cobros.filter((c) => c.status === "open")).toHaveLength(1);
+  });
+
+  it("sin límite no se consulta lo pedido en el mes", async () => {
+    await pedirDinero(ana, { ...pasaje, handle: "carlos", stroops: 90_000_000_000n }, AHORA);
+    expect(m.cobros).toHaveLength(1);
   });
 });
 
