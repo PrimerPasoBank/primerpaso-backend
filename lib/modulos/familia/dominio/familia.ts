@@ -1,4 +1,5 @@
 // Reglas de la familia, sin red ni base.
+import { dinero } from "@/lib/comun/format";
 import { PLAN_FAMILIA } from "@/lib/negocio/planes";
 
 export type Rol = "owner" | "member";
@@ -83,6 +84,27 @@ export function motivoParaNoPasar(miembros: Miembro[], quien: string, nuevo: str
   if (!m) return "Esa persona no está en tu familia";
   if (m.status !== "active") return "Esa persona todavía no aceptó tu invitación a la familia";
   return null;
+}
+
+/** Motivo por el que no se puede poner un límite a esa persona, o null. */
+export function motivoParaNoLimitar(miembros: Miembro[], quien: string, miembro: string): string | null {
+  if (!miembros.some((m) => m.profile_id === quien && m.role === "owner")) return "Solo quien administra la familia puede poner límites";
+  if (miembro === quien) return "Quien administra la familia no tiene límite";
+  const m = miembros.find((x) => x.profile_id === miembro);
+  if (!m) return "Esa persona no está en tu familia";
+  if (m.status !== "active") return "Esa persona todavía no aceptó tu invitación a la familia";
+  return null;
+}
+
+/**
+ * Motivo por el que un pedido pasa el límite mensual del miembro, o null.
+ * `pedido` es lo que ya pidió este mes (abierto o pagado).
+ */
+export function motivoPorLimite(d: { limite: bigint | null; pedido: bigint; monto: bigint }): string | null {
+  if (d.limite === null || d.pedido + d.monto <= d.limite) return null;
+  const queda = d.limite - d.pedido;
+  const base = `Tu familia te puso un límite de ${dinero(d.limite)} al mes para pedir`;
+  return queda > 0n ? `${base}. Este mes te quedan ${dinero(queda)}` : `${base} y ya lo usaste. Se renueva el 1 del mes que viene`;
 }
 
 /** Mensaje para cada respuesta de salir_de_familia. */

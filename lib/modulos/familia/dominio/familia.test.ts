@@ -5,6 +5,8 @@ import {
   motivoDeRechazo,
   motivoAlSalir,
   motivoParaNoPasar,
+  motivoParaNoLimitar,
+  motivoPorLimite,
   motivoAlAceptar,
   motivoParaNoInvitar,
   motivoParaNoPedir,
@@ -134,5 +136,33 @@ describe("pasar la administración y salir", () => {
     expect(motivoAlSalir("ok")).toBeNull();
     expect(motivoAlSalir("debe_pasar")).toBe("Antes de salir, elige quién va a administrar la familia");
     expect(motivoAlSalir("no_es_miembro")).toBe("Ya no estás en esa familia");
+  });
+});
+
+describe("límite mensual por miembro", () => {
+  const fila = (profile_id: string, role: string, status = "active") => ({ profile_id, role, status, joined_at: status === "active" ? "x" : null, created_at: "x" });
+  const fam = [fila("ana", "owner"), fila("carlos", "member"), fila("luis", "member", "invited")];
+  const usd = (n: number) => BigInt(Math.round(n * 1e7));
+
+  it("solo el dueño lo pone, y solo a un miembro activo que no sea él", () => {
+    expect(motivoParaNoLimitar(fam, "ana", "carlos")).toBeNull();
+    expect(motivoParaNoLimitar(fam, "carlos", "ana")).toBe("Solo quien administra la familia puede poner límites");
+    expect(motivoParaNoLimitar(fam, "ana", "ana")).toBe("Quien administra la familia no tiene límite");
+    expect(motivoParaNoLimitar(fam, "ana", "luis")).toBe("Esa persona todavía no aceptó tu invitación a la familia");
+    expect(motivoParaNoLimitar(fam, "ana", "rosa")).toBe("Esa persona no está en tu familia");
+  });
+
+  it("sin límite, o dentro del límite, se puede pedir", () => {
+    expect(motivoPorLimite({ limite: null, pedido: usd(900), monto: usd(900) })).toBeNull();
+    expect(motivoPorLimite({ limite: usd(50), pedido: usd(30), monto: usd(20) })).toBeNull();
+  });
+
+  it("un pedido que pasa el límite se frena y dice cuánto queda", () => {
+    expect(motivoPorLimite({ limite: usd(50), pedido: usd(30), monto: usd(25) })).toBe(
+      "Tu familia te puso un límite de $ 50,00 al mes para pedir. Este mes te quedan $ 20,00",
+    );
+    expect(motivoPorLimite({ limite: usd(50), pedido: usd(50), monto: usd(1) })).toBe(
+      "Tu familia te puso un límite de $ 50,00 al mes para pedir y ya lo usaste. Se renueva el 1 del mes que viene",
+    );
   });
 });
