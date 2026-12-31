@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { comision } from "@/lib/negocio/tarifas";
+import { comision, REFERENCIA } from "@/lib/negocio/tarifas";
 import { textoAStroops as usd } from "@/lib/pagos/montos";
 
 it("enviar y cobrar no cuestan nada", () => {
@@ -16,4 +16,14 @@ it("cambiar a bolivianos cobra el porcentaje o el mínimo", () => {
 
 it("redondea hacia arriba al centavo", () => {
   expect(comision("cambio", "gratis", usd("100.01"))).toBe(usd("1.01"));
+});
+
+it("cambiar a bolivianos cuesta menos que en Meru y nunca da pérdida, en los dos planes", () => {
+  for (const monto of ["20", "50", "100", "200", "500", "1000", "3000"]) {
+    for (const plan of ["gratis", "familia"] as const) {
+      const cobro = comision("cambio", plan, usd(monto));
+      expect(cobro, `${plan}, US$ ${monto}`).toBeLessThan(REFERENCIA.meruCambio(usd(monto)));
+      expect(cobro, `${plan}, US$ ${monto}`).toBeGreaterThan(REFERENCIA.costoCambio);
+    }
+  }
 });

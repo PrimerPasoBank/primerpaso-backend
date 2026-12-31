@@ -18,3 +18,14 @@ export function comision(servicio: Servicio, plan: Plan, stroops: bigint): bigin
   const porMonto = ((stroops * bps + 10_000n * CENTAVO - 1n) / (10_000n * CENTAVO)) * CENTAVO;
   return porMonto > minimo ? porMonto : minimo;
 }
+
+/**
+ * Referencias para que los precios sigan siendo competitivos y rentables
+ * (docs/negocio-precios.md). Si cambian, se revisan las tarifas.
+ */
+export const REFERENCIA = {
+  /** Meru, pasar dólares a una cuenta en Bolivia: 1% + US$1 (público, dic 2026). */
+  meruCambio: (stroops: bigint) => stroops / 100n + 100n * CENTAVO,
+  /** Costo estimado de un cambio: US$0,60 del proveedor + US$0,15 de red y operación. */
+  costoCambio: 75n * CENTAVO,
+} as const;
