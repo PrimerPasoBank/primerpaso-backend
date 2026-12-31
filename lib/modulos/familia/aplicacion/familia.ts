@@ -81,13 +81,19 @@ async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible
   });
 }
 
-export async function verFamilia(user: Usuario): Promise<MiFamilia> {
-  const [familia, recibidas] = await Promise.all([familiaDe(user.id), invitacionesDe(user.id)]);
+/** Invitaciones a una familia que la persona todavía no respondió, con quién la invitó. */
+export async function invitacionesParaMi(user: Pick<Usuario, "id">): Promise<MiFamilia["invitaciones"]> {
+  const recibidas = await invitacionesDe(user.id);
+  if (!recibidas.length) return [];
   const quien = await perfiles(recibidas.flatMap((i) => (i.invitadoPor ? [i.invitadoPor] : [])));
-  const invitaciones = recibidas.map((i) => {
+  return recibidas.map((i) => {
     const p = i.invitadoPor ? quien.get(i.invitadoPor) : undefined;
     return { familiaId: i.familia.id, nombre: i.familia.nombre, invitadoPor: p ? { nombre: p.nombre, handle: p.handle } : null, creada: i.creada };
   });
+}
+
+export async function verFamilia(user: Usuario): Promise<MiFamilia> {
+  const [familia, invitaciones] = await Promise.all([familiaDe(user.id), invitacionesParaMi(user)]);
   if (!familia) return { familia: null, invitaciones, sugerido: nombreSugerido(user.fullName) };
   const miembros = await miembrosDe(familia.id);
   return {
