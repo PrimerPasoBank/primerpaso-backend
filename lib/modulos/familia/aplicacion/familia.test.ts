@@ -188,6 +188,14 @@ describe("aceptar, rechazar, salir y quitar", () => {
     expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana", nombre: "ana" }]);
   });
 
+  it("lo que ve un miembro de los demás no trae su cuenta, su correo ni su saldo", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    const vista = await app.verFamilia(carlos);
+    const claves = new Set(vista.familia!.miembros.flatMap((x) => Object.keys(x)));
+    expect([...claves].sort()).toEqual(["desde", "estado", "handle", "id", "limite", "nombre", "rol", "usado", "yo"]);
+    expect(JSON.stringify(vista)).not.toMatch(/wallet|saldo|balance|email|@example|Cana|Ccarlos/i);
+  });
+
   it("al salir, los que quedan reciben un aviso", async () => {
     await app.aceptarInvitacion(carlos, "f1");
     m.avisos = [];
