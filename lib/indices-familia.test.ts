@@ -24,7 +24,7 @@ beforeAll(async () => {
     create table profiles(id uuid primary key);
     insert into profiles select ${P("n")} from generate_series(1, 3000) n;
   `);
-  for (const m of ["0009_pagos", "0012_cobros", "0014_envios_passkey", "0018_familia", "0038_limite_miembros"]) await db.exec(migracion(m));
+  for (const m of ["0009_pagos", "0012_cobros", "0014_envios_passkey", "0018_familia", "0038_limite_miembros", "0040_envios_por_fecha"]) await db.exec(migracion(m));
   await db.exec(`
     insert into families (id, name, created_by) select gen_random_uuid(), 'F' || n, ${P("n")} from generate_series(1, 500) n;
     insert into family_members (family_id, profile_id, role, status, joined_at)
@@ -73,4 +73,11 @@ it("el resumen del mes de una familia parte de sus 5 miembros, no de todos los e
     `select count(*) from payment_requests where payer_id is not null and created_at >= now() - interval '30 days' and collector_id in (${miembros}) and payer_id in (${miembros})`,
   );
   expect(pedidos.some((i) => i === "payment_requests_cobrador" || i === "payment_requests_pagador")).toBe(true);
+});
+
+it("el uso del plan Familia en el mes lee solo los envíos de ese mes", async () => {
+  const usados = await indicesDe(
+    `select count(*) from transfers t where t.status = 'confirmed' and t.confirmed_at >= now() - interval '30 days' and t.confirmed_at < now()`,
+  );
+  expect(usados).toContain("transfers_confirmados_por_fecha");
 });
