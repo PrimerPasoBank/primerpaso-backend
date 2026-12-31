@@ -1279,6 +1279,10 @@ export type Database = {
       aceptar_familia: { Args: { p_familia: string; p_perfil: string; p_maximo?: number }; Returns: string };
       salir_de_familia: { Args: { p_familia: string; p_perfil: string }; Returns: string };
       pedido_del_mes: { Args: { p_perfil: string; p_desde: string }; Returns: number };
+      resumen_familia: {
+        Args: { p_familia: string; p_desde: string; p_hasta: string };
+        Returns: { envios: number; movido: number; pedidos: number; pagados: number; rechazados: number }[];
+      };
       pasar_administracion: { Args: { p_familia: string; p_dueno: string; p_nuevo: string }; Returns: string };
       uso_familias: { Args: { p_desde: string; p_hasta: string }; Returns: { familias: number; activas: number }[] };
       metricas_por_dia: {
