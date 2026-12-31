@@ -75,9 +75,9 @@ export type Database = {
         Relationships: [];
       };
       family_members: {
-        Row: { family_id: string; profile_id: string; role: string; status: string; invited_by: string | null; created_at: string; joined_at: string | null };
-        Insert: { family_id: string; profile_id: string; role?: string; status?: string; invited_by?: string | null; created_at?: string; joined_at?: string | null };
-        Update: { role?: string; status?: string; joined_at?: string | null };
+        Row: { family_id: string; profile_id: string; role: string; status: string; invited_by: string | null; created_at: string; joined_at: string | null; monthly_limit_stroops: number | null };
+        Insert: { family_id: string; profile_id: string; role?: string; status?: string; invited_by?: string | null; created_at?: string; joined_at?: string | null; monthly_limit_stroops?: number | null };
+        Update: { role?: string; status?: string; joined_at?: string | null; monthly_limit_stroops?: number | null };
         Relationships: [
           { foreignKeyName: "family_members_family_id_fkey"; columns: ["family_id"]; isOneToOne: false; referencedRelation: "families"; referencedColumns: ["id"] },
         ];
@@ -1278,6 +1278,7 @@ export type Database = {
       crear_familia: { Args: { p_perfil: string; p_nombre: string }; Returns: string };
       aceptar_familia: { Args: { p_familia: string; p_perfil: string; p_maximo?: number }; Returns: string };
       salir_de_familia: { Args: { p_familia: string; p_perfil: string }; Returns: string };
+      pedido_del_mes: { Args: { p_perfil: string; p_desde: string }; Returns: number };
       pasar_administracion: { Args: { p_familia: string; p_dueno: string; p_nuevo: string }; Returns: string };
       uso_familias: { Args: { p_desde: string; p_hasta: string }; Returns: { familias: number; activas: number }[] };
       metricas_por_dia: {
