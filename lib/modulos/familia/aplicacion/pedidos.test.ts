@@ -70,7 +70,7 @@ describe("pedir dinero", () => {
     const p = await pedirDinero(carlos, pasaje, AHORA);
     expect(p).toMatchObject({ concepto: "Pasaje a Cochabamba", stroops: "500000000", estado: "abierto", de: { handle: "carlos" }, para: { handle: "ana" } });
     expect(m.cobros[0]).toMatchObject({ collector_id: "carlos", payer_id: "ana", amount_stroops: 500_000_000 });
-    expect(m.avisos).toEqual([["ana", "money_requested", { codigo: p.codigo, stroops: "500000000", concepto: "Pasaje a Cochabamba", por: "carlos" }]]);
+    expect(m.avisos).toEqual([["ana", "money_requested", { codigo: p.codigo, stroops: "500000000", concepto: "Pasaje a Cochabamba", por: "carlos", nombre: "carlos" }]]);
   });
 
   it("solo a alguien de la familia y con la cuenta activa", async () => {
@@ -125,7 +125,7 @@ describe("ver y rechazar", () => {
     await expect(rechazarPedido(carlos, p.codigo)).rejects.toThrow("Este pedido no existe");
     await rechazarPedido(ana, p.codigo);
     expect((await misPedidos(ana, AHORA)).recibidos[0].estado).toBe("rechazado");
-    expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana", motivo: null }]]);
+    expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana", nombre: "ana", motivo: null }]]);
     await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya fue pagado o cancelado");
   });
 

@@ -20,6 +20,7 @@ import {
 } from "@/lib/modulos/familia/adaptadores/repositorio";
 import { MAXIMO_PEDIDOS, motivoDeRechazo, motivoParaNoPedir, motivoPorLimite } from "@/lib/modulos/familia/dominio/familia";
 import { mesDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
+import { firma } from "@/lib/modulos/familia/aplicacion/firma";
 
 export type Pedido = {
   codigo: string;
@@ -86,7 +87,7 @@ export async function pedirDinero(
       expires_at: vencimiento(ahora, d.dias).toISOString(),
     });
     if (c) {
-      await notificar(pagador.id, "money_requested", { codigo: c.code, stroops: String(d.stroops), concepto: d.concepto, por: user.handle });
+      await notificar(pagador.id, "money_requested", { codigo: c.code, stroops: String(d.stroops), concepto: d.concepto, ...firma(user) });
       return visible(c, await perfiles([user.id, pagador.id]), ahora);
     }
   }
@@ -124,5 +125,5 @@ export async function rechazarPedido(user: Usuario, codigo: string, texto?: stri
   if (!c || c.payer_id !== user.id) throw new ErrorApi("Este pedido no existe", 404);
   const motivo = motivoDeRechazo(texto);
   if (!(await rechazar(c.id, user.id, motivo))) throw new ErrorApi("Este pedido ya fue pagado o cancelado", 409);
-  await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, por: user.handle ?? null, motivo });
+  await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, ...firma(user), motivo });
 }

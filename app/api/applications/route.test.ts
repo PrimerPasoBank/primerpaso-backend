@@ -33,6 +33,7 @@ vi.mock("@/lib/modulos/credito/aplicacion/garante", () => ({ elegirGarante }));
 const { POST } = await import("@/app/api/applications/route");
 const ana = {
   id: "ana",
+  fullName: "Ana Rojas",
   email: "ana@example.test",
   handle: "ana",
   esStaff: false,
@@ -58,7 +59,7 @@ describe("POST /api/applications", () => {
     expect((await pedir({ garanteId: ID })).status).toBe(200);
     expect(elegirGarante).toHaveBeenCalledWith(ana, ID);
     expect(solicitud()).toMatchObject({ guarantor_id: ID, guarantor_source: "family", amount_usd: 900, collateral_amount: 1000 });
-    expect(avisos()).toEqual([expect.objectContaining({ profile_id: ID, type: "guarantor_chosen", payload: { por: "ana", monto: 900 } })]);
+    expect(avisos()).toEqual([expect.objectContaining({ profile_id: ID, type: "guarantor_chosen", payload: { por: "ana", nombre: "Ana Rojas", monto: 900 } })]);
   });
 
   it("con la invitación aceptada: queda como invitación y no se avisa de nuevo", async () => {

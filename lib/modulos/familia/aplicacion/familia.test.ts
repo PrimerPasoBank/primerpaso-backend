@@ -116,7 +116,7 @@ describe("crear e invitar", () => {
     await app.crearFamilia(ana, "Rojas");
     const r = await app.invitarAFamilia(ana, "carlos");
     expect(r.familia?.miembros.map((x) => [x.id, x.estado])).toEqual([["ana", "activo"], ["carlos", "invitado"]]);
-    expect(m.avisos).toContainEqual(["carlos", "family_invited", { familia: "Rojas", por: "ana" }]);
+    expect(m.avisos).toContainEqual(["carlos", "family_invited", { familia: "Rojas", por: "ana", nombre: "ana" }]);
     await expect(app.invitarAFamilia(ana, "nadie")).rejects.toThrow("No encontramos ese usuario");
     await expect(app.invitarAFamilia(ana, "carlos")).rejects.toThrow("Ya invitaste a esa persona");
     await expect(app.invitarAFamilia(luis, "carlos")).rejects.toThrow("Todavía no estás en una familia");
@@ -137,7 +137,7 @@ describe("aceptar, rechazar, salir y quitar", () => {
     expect(antes.invitaciones).toEqual([expect.objectContaining({ familiaId: "f1", nombre: "Rojas", invitadoPor: { nombre: "ANA", handle: "ana" } })]);
     const r = await app.aceptarInvitacion(carlos, "f1");
     expect(r.familia?.soyDueno).toBe(false);
-    expect(m.avisos).toEqual([["ana", "family_joined", { quien: "carlos" }]]);
+    expect(m.avisos).toEqual([["ana", "family_joined", { quien: "carlos", nombre: "carlos" }]]);
     await expect(app.aceptarInvitacion(carlos, "f1")).rejects.toThrow(/Ya estás en una familia|ya no existe/);
   });
 
@@ -164,7 +164,7 @@ describe("aceptar, rechazar, salir y quitar", () => {
     await expect(app.pasarAdministracion(ana, "luis")).rejects.toThrow(/todavía no aceptó/);
     const r = await app.pasarAdministracion(ana, "carlos");
     expect(r.familia?.soyDueno).toBe(false);
-    expect(m.avisos).toEqual([["carlos", "family_owner_changed", { familia: "Rojas", por: "ana" }]]);
+    expect(m.avisos).toEqual([["carlos", "family_owner_changed", { familia: "Rojas", por: "ana", nombre: "ana" }]]);
     expect((await app.salirDeFamilia(ana)).familia).toBeNull();
   });
 
@@ -175,20 +175,20 @@ describe("aceptar, rechazar, salir y quitar", () => {
     await expect(app.ponerLimite(carlos, "luis", 100_000_000n)).rejects.toThrow(/Solo quien administra/);
     const r = await app.ponerLimite(ana, "carlos", 500_000_000n);
     expect(r.familia?.miembros.find((x) => x.id === "carlos")?.limite).toBe("500000000");
-    expect(m.avisos).toEqual([["carlos", "family_limit_changed", { limite: "500000000", por: "ana" }]]);
+    expect(m.avisos).toEqual([["carlos", "family_limit_changed", { limite: "500000000", por: "ana", nombre: "ana" }]]);
     const deCarlos = (await app.verFamilia(carlos)).familia!.miembros;
     expect(deCarlos.find((x) => x.id === "carlos")?.limite).toBe("500000000");
     const deLuis = (await app.verFamilia(luis)).familia!.miembros;
     expect(deLuis.find((x) => x.id === "carlos")?.limite).toBeNull();
     await app.ponerLimite(ana, "carlos", null);
     expect((await app.verFamilia(carlos)).familia!.miembros.find((x) => x.id === "carlos")?.limite).toBeNull();
-    expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana" }]);
+    expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana", nombre: "ana" }]);
   });
 
   it("al salir, los que quedan reciben un aviso", async () => {
     await app.aceptarInvitacion(carlos, "f1");
     m.avisos = [];
     expect((await app.salirDeFamilia(carlos)).familia).toBeNull();
-    expect(m.avisos).toEqual([["ana", "family_left", { quien: "carlos" }]]);
+    expect(m.avisos).toEqual([["ana", "family_left", { quien: "carlos", nombre: "carlos" }]]);
   });
 });

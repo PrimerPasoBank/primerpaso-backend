@@ -33,6 +33,7 @@ import {
   type Miembro,
 } from "@/lib/modulos/familia/dominio/familia";
 import { cobroMensual, EN_PILOTO, PLAN_FAMILIA } from "@/lib/negocio/planes";
+import { firma, quien as quienEs } from "@/lib/modulos/familia/aplicacion/firma";
 
 export type MiembroVisible = {
   id: string;
@@ -126,7 +127,7 @@ export async function invitarAFamilia(user: Usuario, handle: string): Promise<Mi
   const motivo = motivoParaNoInvitar(miembros, user.id, invitado.id);
   if (motivo) throw new ErrorApi(motivo, 409);
   if (!(await invitar(familia.id, invitado.id, user.id))) throw new ErrorApi("Ya invitaste a esa persona", 409);
-  await notificar(invitado.id, "family_invited", { familia: familia.nombre, por: user.handle ?? null });
+  await notificar(invitado.id, "family_invited", { familia: familia.nombre, ...firma(user) });
   return verFamilia(user);
 }
 
@@ -134,7 +135,7 @@ export async function aceptarInvitacion(user: Usuario, familiaId: string): Promi
   const motivo = motivoAlAceptar(await aceptar(familiaId, user.id, MAXIMO_MIEMBROS));
   if (motivo) throw new ErrorApi(motivo, 409);
   const otros = activos(await miembrosDe(familiaId)).filter((m) => m.profile_id !== user.id);
-  await Promise.all(otros.map((m) => notificar(m.profile_id, "family_joined", { quien: user.handle ?? null })));
+  await Promise.all(otros.map((m) => notificar(m.profile_id, "family_joined", quienEs(user))));
   return verFamilia(user);
 }
 
@@ -148,7 +149,7 @@ export async function salirDeFamilia(user: Usuario): Promise<MiFamilia> {
   const motivo = motivoAlSalir(await salir(familia.id, user.id));
   if (motivo) throw new ErrorApi(motivo, 409);
   const quedan = activos(miembros).filter((m) => m.profile_id !== user.id);
-  await Promise.all(quedan.map((m) => notificar(m.profile_id, "family_left", { quien: user.handle ?? null })));
+  await Promise.all(quedan.map((m) => notificar(m.profile_id, "family_left", quienEs(user))));
   return verFamilia(user);
 }
 
@@ -161,7 +162,7 @@ export async function pasarAdministracion(user: Usuario, perfilId: string): Prom
   const r = await pasar(familia.id, user.id, perfilId);
   if (r !== "ok") throw new ErrorApi(r === "no_es_dueno" ? "Ya no administras esta familia" : "Esa persona ya no está en tu familia", 409);
   await auditar(user.id, "family_owner_changed", "family", familia.id, { nuevo: perfilId });
-  await notificar(perfilId, "family_owner_changed", { familia: familia.nombre, por: user.handle ?? null });
+  await notificar(perfilId, "family_owner_changed", { familia: familia.nombre, ...firma(user) });
   return verFamilia(user);
 }
 
@@ -175,7 +176,7 @@ export async function ponerLimite(user: Usuario, perfilId: string, stroops: bigi
   }
   const limite = stroops === null ? null : String(stroops);
   await auditar(user.id, "family_limit_changed", "family", familia.id, { miembro: perfilId, limite });
-  await notificar(perfilId, "family_limit_changed", { limite, por: user.handle ?? null });
+  await notificar(perfilId, "family_limit_changed", { limite, ...firma(user) });
   return verFamilia(user);
 }
 
