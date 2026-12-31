@@ -19,6 +19,21 @@ export function nombreDeFamilia(texto: string): string | null {
   return n.length >= 1 && n.length <= 40 ? n : null;
 }
 
+const capital = (p: string) => p.charAt(0).toLocaleUpperCase("es") + p.slice(1).toLocaleLowerCase("es");
+
+/**
+ * "Familia Rojas" a partir del nombre completo, para no empezar con el campo
+ * vacío. En Bolivia el nombre suele ser "nombres + paterno + materno": con tres
+ * palabras o más se toma la penúltima; con dos, la última. null si no hay
+ * apellido o el resultado no sería un nombre válido.
+ */
+export function nombreSugerido(nombreCompleto: string | null): string | null {
+  const partes = (nombreCompleto ?? "").trim().split(/\s+/).filter(Boolean);
+  if (partes.length < 2) return null;
+  const apellido = partes.length >= 3 ? partes[partes.length - 2] : partes[1];
+  return nombreDeFamilia(`Familia ${capital(apellido)}`);
+}
+
 /**
  * Motivo por el que no se puede invitar a esa persona, o null. Las
  * invitaciones pendientes cuentan: no se invita a más de los que caben.

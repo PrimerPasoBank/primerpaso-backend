@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAXIMO_MIEMBROS,
+  nombreSugerido,
   motivoAlAceptar,
   motivoParaNoInvitar,
   motivoParaNoPedir,
@@ -78,4 +79,26 @@ it("explica cada respuesta al aceptar", () => {
   expect(motivoAlAceptar("ya_en_otra")).toMatch(/Ya estás en una familia/);
   expect(motivoAlAceptar("llena")).toMatch(/5 personas/);
   expect(motivoAlAceptar("sin_invitacion")).toBe("Esta invitación ya no existe");
+});
+
+describe("nombre sugerido para la familia", () => {
+  it("usa el apellido paterno: el penúltimo si hay tres palabras o más, el último si hay dos", () => {
+    expect(nombreSugerido("Ana María Rojas Quispe")).toBe("Familia Rojas");
+    expect(nombreSugerido("Carlos Mamani Condori")).toBe("Familia Mamani");
+    expect(nombreSugerido("Luis Pérez")).toBe("Familia Pérez");
+  });
+
+  it("limpia espacios y mayúsculas", () => {
+    expect(nombreSugerido("  sofía   GUTIÉRREZ  ")).toBe("Familia Gutiérrez");
+  });
+
+  it("sin apellido no sugiere nada", () => {
+    expect(nombreSugerido("Ana")).toBeNull();
+    expect(nombreSugerido("")).toBeNull();
+    expect(nombreSugerido(null)).toBeNull();
+  });
+
+  it("lo sugerido siempre es un nombre válido de familia", () => {
+    expect(nombreSugerido("Ana " + "x".repeat(60))).toBeNull();
+  });
 });
