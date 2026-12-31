@@ -75,6 +75,28 @@ export function motivoDeRechazo(texto: string | null | undefined): string | null
   return limpio || null;
 }
 
+/** Motivo por el que no se puede pasar la administración a esa persona, o null. */
+export function motivoParaNoPasar(miembros: Miembro[], quien: string, nuevo: string): string | null {
+  if (!miembros.some((m) => m.profile_id === quien && m.role === "owner")) return "Solo quien administra la familia puede pasar la administración";
+  if (nuevo === quien) return "Ya administras la familia";
+  const m = miembros.find((x) => x.profile_id === nuevo);
+  if (!m) return "Esa persona no está en tu familia";
+  if (m.status !== "active") return "Esa persona todavía no aceptó tu invitación a la familia";
+  return null;
+}
+
+/** Mensaje para cada respuesta de salir_de_familia. */
+export function motivoAlSalir(resultado: string): string | null {
+  switch (resultado) {
+    case "ok":
+      return null;
+    case "debe_pasar":
+      return "Antes de salir, elige quién va a administrar la familia";
+    default:
+      return "Ya no estás en esa familia";
+  }
+}
+
 /** Mensaje para cada respuesta de aceptar_familia. */
 export function motivoAlAceptar(resultado: string): string | null {
   switch (resultado) {

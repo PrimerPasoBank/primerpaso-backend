@@ -3,6 +3,8 @@ import {
   MAXIMO_MIEMBROS,
   nombreSugerido,
   motivoDeRechazo,
+  motivoAlSalir,
+  motivoParaNoPasar,
   motivoAlAceptar,
   motivoParaNoInvitar,
   motivoParaNoPedir,
@@ -113,5 +115,24 @@ describe("motivo al rechazar un pedido", () => {
 
   it("se corta a 140 caracteres", () => {
     expect(motivoDeRechazo("a".repeat(200))).toHaveLength(140);
+  });
+});
+
+describe("pasar la administración y salir", () => {
+  const fila = (profile_id: string, role: string, status = "active") => ({ profile_id, role, status, joined_at: status === "active" ? "x" : null, created_at: "x" });
+  const fam = [fila("ana", "owner"), fila("carlos", "member"), fila("luis", "member", "invited")];
+
+  it("solo el dueño la pasa, a un miembro activo que no sea él", () => {
+    expect(motivoParaNoPasar(fam, "ana", "carlos")).toBeNull();
+    expect(motivoParaNoPasar(fam, "carlos", "ana")).toBe("Solo quien administra la familia puede pasar la administración");
+    expect(motivoParaNoPasar(fam, "ana", "ana")).toBe("Ya administras la familia");
+    expect(motivoParaNoPasar(fam, "ana", "luis")).toBe("Esa persona todavía no aceptó tu invitación a la familia");
+    expect(motivoParaNoPasar(fam, "ana", "rosa")).toBe("Esa persona no está en tu familia");
+  });
+
+  it("al salir, cada respuesta de la base dice qué hacer", () => {
+    expect(motivoAlSalir("ok")).toBeNull();
+    expect(motivoAlSalir("debe_pasar")).toBe("Antes de salir, elige quién va a administrar la familia");
+    expect(motivoAlSalir("no_es_miembro")).toBe("Ya no estás en esa familia");
   });
 });

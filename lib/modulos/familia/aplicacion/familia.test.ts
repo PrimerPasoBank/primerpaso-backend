@@ -66,7 +66,18 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   salir: async (fid: string, id: string) => {
     const i = m.filas.findIndex((x) => x.family_id === fid && x.profile_id === id && x.status === "active");
     if (i < 0) return "no_es_miembro";
+    const otros = m.filas.some((x) => x.family_id === fid && x.status === "active" && x.profile_id !== id);
+    if (m.filas[i].role === "owner" && otros) return "debe_pasar";
     m.filas.splice(i, 1);
+    return "ok";
+  },
+  pasar: async (fid: string, dueno: string, nuevo: string) => {
+    const d = m.filas.find((x) => x.family_id === fid && x.profile_id === dueno && x.role === "owner");
+    const n = m.filas.find((x) => x.family_id === fid && x.profile_id === nuevo && x.status === "active");
+    if (!d) return "no_es_dueno";
+    if (!n || n === d) return "no_es_miembro";
+    d.role = "member";
+    n.role = "owner";
     return "ok";
   },
 }));
@@ -138,6 +149,18 @@ describe("aceptar, rechazar, salir y quitar", () => {
     await app.quitarDeFamilia(ana, "luis");
     expect((await app.verFamilia(ana)).familia?.miembros.map((x) => x.id)).toEqual(["ana"]);
     expect(m.avisos).toEqual([["carlos", "family_removed", { familia: "Rojas" }]]);
+  });
+
+  it("el dueño no sale sin pasar la administración; al pasarla, el nuevo dueño recibe un aviso", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    m.avisos = [];
+    await expect(app.salirDeFamilia(ana)).rejects.toThrow("Antes de salir, elige quién va a administrar la familia");
+    await expect(app.pasarAdministracion(carlos, "ana")).rejects.toThrow(/Solo quien administra/);
+    await expect(app.pasarAdministracion(ana, "luis")).rejects.toThrow(/todavía no aceptó/);
+    const r = await app.pasarAdministracion(ana, "carlos");
+    expect(r.familia?.soyDueno).toBe(false);
+    expect(m.avisos).toEqual([["carlos", "family_owner_changed", { familia: "Rojas", por: "ana" }]]);
+    expect((await app.salirDeFamilia(ana)).familia).toBeNull();
   });
 
   it("al salir, los que quedan reciben un aviso", async () => {

@@ -12,6 +12,7 @@ import {
   invitacionesDe,
   invitar,
   miembrosDe,
+  pasar,
   perfiles,
   quitarMiembro,
   salir,
@@ -21,6 +22,8 @@ import {
   activos,
   MAXIMO_MIEMBROS,
   motivoAlAceptar,
+  motivoAlSalir,
+  motivoParaNoPasar,
   motivoParaNoInvitar,
   motivoParaNoQuitar,
   nombreDeFamilia,
@@ -136,9 +139,23 @@ export async function rechazarInvitacion(user: Usuario, familiaId: string): Prom
 
 export async function salirDeFamilia(user: Usuario): Promise<MiFamilia> {
   const { familia, miembros } = await laMia(user);
-  if ((await salir(familia.id, user.id)) !== "ok") throw new ErrorApi("Ya no estás en esa familia", 409);
+  const motivo = motivoAlSalir(await salir(familia.id, user.id));
+  if (motivo) throw new ErrorApi(motivo, 409);
   const quedan = activos(miembros).filter((m) => m.profile_id !== user.id);
   await Promise.all(quedan.map((m) => notificar(m.profile_id, "family_left", { quien: user.handle ?? null })));
+  return verFamilia(user);
+}
+
+/** El dueño le deja la administración a otro miembro activo y queda como miembro. */
+export async function pasarAdministracion(user: Usuario, perfilId: string): Promise<MiFamilia> {
+  const { familia, miembros } = await laMia(user);
+  const motivo = motivoParaNoPasar(miembros, user.id, perfilId);
+  if (motivo) throw new ErrorApi(motivo, 409);
+  // La base vuelve a revisar con la familia bloqueada: otro pedido pudo cambiarla.
+  const r = await pasar(familia.id, user.id, perfilId);
+  if (r !== "ok") throw new ErrorApi(r === "no_es_dueno" ? "Ya no administras esta familia" : "Esa persona ya no está en tu familia", 409);
+  await auditar(user.id, "family_owner_changed", "family", familia.id, { nuevo: perfilId });
+  await notificar(perfilId, "family_owner_changed", { familia: familia.nombre, por: user.handle ?? null });
   return verFamilia(user);
 }
 

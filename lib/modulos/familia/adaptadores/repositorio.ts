@@ -124,7 +124,14 @@ export async function quitarMiembro(familiaId: string, perfilId: string): Promis
   return data.length > 0;
 }
 
-/** 'ok' o 'no_es_miembro'. */
+/** 'ok', 'no_es_dueno' o 'no_es_miembro'. */
+export async function pasar(familiaId: string, duenoId: string, nuevoId: string): Promise<string> {
+  const { data, error } = await supabaseAdmin().rpc("pasar_administracion", { p_familia: familiaId, p_dueno: duenoId, p_nuevo: nuevoId });
+  if (error) throw sinBase();
+  return data;
+}
+
+/** 'ok', 'no_es_miembro' o 'debe_pasar' (el dueño tiene más miembros). */
 export async function salir(familiaId: string, perfilId: string): Promise<string> {
   const { data, error } = await supabaseAdmin().rpc("salir_de_familia", { p_familia: familiaId, p_perfil: perfilId });
   if (error) throw sinBase();
