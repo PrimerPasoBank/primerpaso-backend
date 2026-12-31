@@ -1,11 +1,12 @@
 // Reglas de la familia, sin red ni base.
+import { PLAN_FAMILIA } from "@/lib/negocio/planes";
 
 export type Rol = "owner" | "member";
 export type EstadoMiembro = "invited" | "active";
 export type Miembro = { profile_id: string; role: Rol | string; status: EstadoMiembro | string; joined_at: string | null; created_at: string };
 
 /** Personas por familia, contando al dueño (el plan Familia es "hasta 5"). */
-export const MAXIMO_MIEMBROS = 5;
+export const MAXIMO_MIEMBROS = PLAN_FAMILIA.personas;
 /** Pedidos de dinero abiertos que una persona puede tener a la vez. */
 export const MAXIMO_PEDIDOS = 10;
 
