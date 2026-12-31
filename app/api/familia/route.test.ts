@@ -95,7 +95,7 @@ describe("/api/familia/pedidos", () => {
     expect(await (await pedir.GET()).json()).toEqual({ recibidos: [], enviados: [] });
     const res = await rechazar.POST(post({}), { params: Promise.resolve({ codigo: "Abcdefghij" }) });
     expect(res.status).toBe(200);
-    expect(pedidos.rechazarPedido).toHaveBeenCalledWith(ana, "Abcdefghij");
+    expect(pedidos.rechazarPedido).toHaveBeenCalledWith(ana, "Abcdefghij", undefined);
   });
 });
 

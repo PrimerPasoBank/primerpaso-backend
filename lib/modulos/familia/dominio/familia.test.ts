@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAXIMO_MIEMBROS,
   nombreSugerido,
+  motivoDeRechazo,
   motivoAlAceptar,
   motivoParaNoInvitar,
   motivoParaNoPedir,
@@ -100,5 +101,17 @@ describe("nombre sugerido para la familia", () => {
 
   it("lo sugerido siempre es un nombre válido de familia", () => {
     expect(nombreSugerido("Ana " + "x".repeat(60))).toBeNull();
+  });
+});
+
+describe("motivo al rechazar un pedido", () => {
+  it("se limpia y, vacío, no hay motivo", () => {
+    expect(motivoDeRechazo("  Ya te   pagué ")).toBe("Ya te pagué");
+    expect(motivoDeRechazo("   ")).toBeNull();
+    expect(motivoDeRechazo(undefined)).toBeNull();
+  });
+
+  it("se corta a 140 caracteres", () => {
+    expect(motivoDeRechazo("a".repeat(200))).toHaveLength(140);
   });
 });

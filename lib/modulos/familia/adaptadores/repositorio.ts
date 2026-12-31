@@ -169,11 +169,11 @@ export async function pedidosAbiertos(cobradorId: string, ahora: Date): Promise<
   return count ?? 0;
 }
 
-/** Rechaza un pedido abierto dirigido a esa persona. false si ya no estaba abierto. */
-export async function rechazar(id: string, pagadorId: string): Promise<boolean> {
+/** Rechaza un pedido abierto dirigido a esa persona, con su motivo. false si ya no estaba abierto. */
+export async function rechazar(id: string, pagadorId: string, motivo: string | null): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
     .from("payment_requests")
-    .update({ status: "declined" })
+    .update({ status: "declined", decline_reason: motivo })
     .eq("id", id)
     .eq("payer_id", pagadorId)
     .eq("status", "open")

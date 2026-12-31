@@ -40,9 +40,9 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
     m.busquedas.push(ids);
     return new Map(ids.map((id) => [id, { id, nombre: id.toUpperCase(), handle: id }]));
   },
-  rechazar: async (id: string, pagador: string) => {
+  rechazar: async (id: string, pagador: string, motivo: string | null) => {
     const c = m.cobros.find((x) => x.id === id && x.payer_id === pagador && x.status === "open");
-    if (c) c.status = "declined";
+    if (c) Object.assign(c, { status: "declined", decline_reason: motivo });
     return Boolean(c);
   },
 }));
@@ -90,8 +90,19 @@ describe("ver y rechazar", () => {
     await expect(rechazarPedido(carlos, p.codigo)).rejects.toThrow("Este pedido no existe");
     await rechazarPedido(ana, p.codigo);
     expect((await misPedidos(ana, AHORA)).recibidos[0].estado).toBe("rechazado");
-    expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana" }]]);
+    expect(m.avisos).toEqual([["carlos", "money_request_declined", { codigo: p.codigo, concepto: "Pasaje a Cochabamba", por: "ana", motivo: null }]]);
     await expect(rechazarPedido(ana, p.codigo)).rejects.toThrow("Este pedido ya fue pagado o cancelado");
+  });
+
+  it("el motivo, si lo hay, llega limpio a quien pidió y se ve en el pedido", async () => {
+    const p = await pedirDinero(carlos, pasaje, AHORA);
+    m.avisos = [];
+    await rechazarPedido(ana, p.codigo, "  Ya te   pagué en efectivo ");
+    expect(m.avisos[0][2]).toMatchObject({ motivo: "Ya te pagué en efectivo" });
+    expect((await misPedidos(carlos, AHORA)).enviados[0]).toMatchObject({ estado: "rechazado", motivo: "Ya te pagué en efectivo" });
+    const otro = await pedirDinero(carlos, pasaje, AHORA);
+    await rechazarPedido(ana, otro.codigo, "   ");
+    expect((await misPedidos(carlos, AHORA)).enviados.find((x) => x.codigo === otro.codigo)?.motivo).toBeNull();
   });
 
   it("usa los nombres que llegan con cada pedido y no los busca aparte", async () => {

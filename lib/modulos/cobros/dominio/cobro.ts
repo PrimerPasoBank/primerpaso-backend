@@ -14,6 +14,8 @@ export type Cobro = {
   transfer_id: string | null;
   paid_at: string | null;
   created_at: string;
+  /** Por qué se rechazó un pedido, si se dijo. */
+  decline_reason?: string | null;
 };
 
 /** Lo que ve quien abre el cobro: "vencido" no se guarda, se calcula. */

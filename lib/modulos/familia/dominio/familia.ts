@@ -66,6 +66,15 @@ export function motivoParaNoPedir(miembros: Miembro[], quien: string, pagador: s
   return null;
 }
 
+/** Largo máximo del motivo al rechazar un pedido (lo cuida también la base). */
+export const MAXIMO_MOTIVO = 140;
+
+/** Motivo al rechazar un pedido, sin espacios de más. Vacío: sin motivo. */
+export function motivoDeRechazo(texto: string | null | undefined): string | null {
+  const limpio = (texto ?? "").trim().replace(/\s+/g, " ").slice(0, MAXIMO_MOTIVO).trim();
+  return limpio || null;
+}
+
 /** Mensaje para cada respuesta de aceptar_familia. */
 export function motivoAlAceptar(resultado: string): string | null {
   switch (resultado) {
