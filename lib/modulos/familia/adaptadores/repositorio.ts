@@ -124,6 +124,17 @@ export async function quitarMiembro(familiaId: string, perfilId: string): Promis
   return data.length > 0;
 }
 
+/** Totales del mes de una familia (resumen_familia). */
+export async function resumenDelMes(
+  familiaId: string,
+  desde: string,
+  hasta: string,
+): Promise<{ envios: number; movido: number; pedidos: number; pagados: number; rechazados: number }> {
+  const { data, error } = await supabaseAdmin().rpc("resumen_familia", { p_familia: familiaId, p_desde: desde, p_hasta: hasta });
+  if (error || !data?.[0]) throw sinBase();
+  return data[0];
+}
+
 /** Lo que la persona pidió desde `desde` (pedidos abiertos y pagados). */
 export async function pedidoDelMes(perfilId: string, desde: string): Promise<number> {
   const { data, error } = await supabaseAdmin().rpc("pedido_del_mes", { p_perfil: perfilId, p_desde: desde });
