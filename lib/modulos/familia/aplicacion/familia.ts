@@ -13,6 +13,7 @@ import {
   invitar,
   miembrosDe,
   pasar,
+  pedidoDelMes,
   ponerLimite as guardarLimite,
   perfiles,
   quitarMiembro,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/modulos/familia/dominio/familia";
 import { cobroMensual, EN_PILOTO, PLAN_FAMILIA } from "@/lib/negocio/planes";
 import { firma, quien as quienEs } from "@/lib/modulos/familia/aplicacion/firma";
+import { mesDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
 
 export type MiembroVisible = {
   id: string;
@@ -46,6 +48,8 @@ export type MiembroVisible = {
   yo: boolean;
   /** Límite mensual para pedir, en stroops. Solo lo ven el dueño y el propio miembro. */
   limite: string | null;
+  /** Lo que ya pidió este mes, si tiene límite visible. */
+  usado: string | null;
 };
 /** El plan de quien está en una familia (docs/negocio-precios.md). */
 export type PlanVisible = { nombre: "Familia"; precioCentavos: number; enPiloto: boolean; cobroMensual: number };
@@ -63,9 +67,17 @@ const PLAN: PlanVisible = {
   cobroMensual: cobroMensual("familia", { piloto: EN_PILOTO }),
 };
 
-async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible[]> {
-  const quien = await perfiles(miembros.map((m) => m.profile_id));
+async function visibles(miembros: Miembro[], yo: string, ahora = new Date()): Promise<MiembroVisible[]> {
   const soyDueno = miembros.some((m) => m.profile_id === yo && m.role === "owner");
+  const veLimite = (m: Miembro) => (soyDueno || m.profile_id === yo) && !!m.monthly_limit_stroops;
+  // Lo usado solo se consulta para quien tiene un límite que se puede ver.
+  const desde = rangoDelMes(mesDe(ahora)).desde;
+  const conLimite = miembros.filter(veLimite);
+  const [quien, usados] = await Promise.all([
+    perfiles(miembros.map((m) => m.profile_id)),
+    Promise.all(conLimite.map(async (m) => [m.profile_id, await pedidoDelMes(m.profile_id, desde)] as const)),
+  ]);
+  const usado = new Map(usados);
   return miembros.map((m) => {
     const p = quien.get(m.profile_id);
     return {
@@ -76,7 +88,8 @@ async function visibles(miembros: Miembro[], yo: string): Promise<MiembroVisible
       estado: m.status === "active" ? "activo" : "invitado",
       desde: m.joined_at ?? m.created_at,
       yo: m.profile_id === yo,
-      limite: (soyDueno || m.profile_id === yo) && m.monthly_limit_stroops ? String(m.monthly_limit_stroops) : null,
+      limite: veLimite(m) ? String(m.monthly_limit_stroops) : null,
+      usado: usado.has(m.profile_id) ? String(usado.get(m.profile_id)) : null,
     };
   });
 }

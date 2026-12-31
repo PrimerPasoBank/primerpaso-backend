@@ -71,6 +71,7 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
     m.filas.splice(i, 1);
     return "ok";
   },
+  pedidoDelMes: async (id: string) => (id === "carlos" ? 120_000_000 : 0),
   ponerLimite: async (fid: string, id: string, stroops: number | null) => {
     const f = m.filas.find((x) => x.family_id === fid && x.profile_id === id && x.status === "active" && x.role === "member");
     if (f) f.monthly_limit_stroops = stroops;
@@ -174,12 +175,14 @@ describe("aceptar, rechazar, salir y quitar", () => {
     m.avisos = [];
     await expect(app.ponerLimite(carlos, "luis", 100_000_000n)).rejects.toThrow(/Solo quien administra/);
     const r = await app.ponerLimite(ana, "carlos", 500_000_000n);
-    expect(r.familia?.miembros.find((x) => x.id === "carlos")?.limite).toBe("500000000");
+    expect(r.familia?.miembros.find((x) => x.id === "carlos")).toMatchObject({ limite: "500000000", usado: "120000000" });
+    // Sin límite no se calcula lo usado.
+    expect(r.familia?.miembros.find((x) => x.id === "luis")).toMatchObject({ limite: null, usado: null });
     expect(m.avisos).toEqual([["carlos", "family_limit_changed", { limite: "500000000", por: "ana", nombre: "ana" }]]);
     const deCarlos = (await app.verFamilia(carlos)).familia!.miembros;
     expect(deCarlos.find((x) => x.id === "carlos")?.limite).toBe("500000000");
     const deLuis = (await app.verFamilia(luis)).familia!.miembros;
-    expect(deLuis.find((x) => x.id === "carlos")?.limite).toBeNull();
+    expect(deLuis.find((x) => x.id === "carlos")).toMatchObject({ limite: null, usado: null });
     await app.ponerLimite(ana, "carlos", null);
     expect((await app.verFamilia(carlos)).familia!.miembros.find((x) => x.id === "carlos")?.limite).toBeNull();
     expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana", nombre: "ana" }]);
