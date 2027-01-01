@@ -2,6 +2,7 @@
   "crons": [
     { "path": "/api/cron/indexer", "schedule": "0 8 * * *" },
     { "path": "/api/cron/supabase", "schedule": "0 12 * * *" },
-    { "path": "/api/cron/limpieza", "schedule": "30 9 * * *" }
+    { "path": "/api/cron/limpieza", "schedule": "30 9 * * *" },
+    { "path": "/api/cron/recordatorios", "schedule": "0 13 * * *" }
   ]
 }
