@@ -2,6 +2,7 @@
 //  GET  → cliente: las suyas y las que respalda · staff: todas (?status=)
 //  POST → el cliente crea una solicitud (queda "submitted").
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { firma } from "@/lib/modulos/familia/aplicacion/firma";
 import { exigirClienteActivo, exigirUsuario, manejar, ErrorApi, auditar, notificar, periodoSegundos } from "@/lib/comun/api";
 import { solicitudSchema } from "@/lib/seguridad/validation";
 import type { Enums, Tables } from "@/lib/database.types";
@@ -95,7 +96,7 @@ export const POST = manejar(async (req: Request) => {
   await auditar(user.id, "application_submitted", "loan_application", data.id, { ...d, garanteOrigen: garante?.origen ?? null });
   // Quien respalda desde la familia se entera aquí: no hubo código que compartir.
   if (garante?.origen === "family") {
-    await notificar(garante.id, "guarantor_chosen", { por: user.handle ?? null, monto: d.amountUsd });
+    await notificar(garante.id, "guarantor_chosen", { ...firma(user), monto: d.amountUsd });
   }
   return Response.json({ ok: true, solicitud: data });
 });

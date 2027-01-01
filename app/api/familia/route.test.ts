@@ -17,6 +17,8 @@ const familia = {
   rechazarInvitacion: vi.fn(async () => VACIA),
   salirDeFamilia: vi.fn(async () => VACIA),
   quitarDeFamilia: vi.fn(async () => VACIA),
+  pasarAdministracion: vi.fn(async () => VACIA),
+  ponerLimite: vi.fn(async () => VACIA),
 };
 const pedidos = {
   pedirDinero: vi.fn(async () => ({ codigo: "Abcdefghij" })),
@@ -25,6 +27,8 @@ const pedidos = {
 };
 vi.mock("@/lib/modulos/familia/aplicacion/familia", () => familia);
 vi.mock("@/lib/modulos/familia/aplicacion/pedidos", () => pedidos);
+const resumenDeFamilia = vi.fn(async (_u: unknown, mes: string) => ({ mes, envios: 2, movido: "15000000", pedidos: 1, pagados: 1, rechazados: 0 }));
+vi.mock("@/lib/modulos/familia/aplicacion/resumen", () => ({ resumenDeFamilia }));
 const garantesPosibles = vi.fn(async () => [{ id: "c", nombre: "Carlos", handle: "carlos", puede: true, motivo: null }]);
 vi.mock("@/lib/modulos/credito/aplicacion/garante", () => ({ garantesPosibles }));
 
@@ -33,6 +37,8 @@ const invitar = await import("@/app/api/familia/invitaciones/route");
 const aceptar = await import("@/app/api/familia/invitaciones/[familiaId]/aceptar/route");
 const quitar = await import("@/app/api/familia/miembros/[perfilId]/route");
 const salir = await import("@/app/api/familia/salir/route");
+const administracion = await import("@/app/api/familia/administracion/route");
+const resumen = await import("@/app/api/familia/resumen/route");
 const pedir = await import("@/app/api/familia/pedidos/route");
 const rechazar = await import("@/app/api/familia/pedidos/[codigo]/rechazar/route");
 const garantes = await import("@/app/api/familia/garantes/route");
@@ -83,6 +89,58 @@ describe("/api/familia", () => {
   });
 });
 
+describe("límite mensual de un miembro", () => {
+  const put = (body: unknown) => new Request("http://x", { method: "PUT", body: JSON.stringify(body) });
+  const enId = { params: Promise.resolve({ perfilId: ID }) };
+
+  it("el dueño pone un monto en dólares, o null para quitarlo", async () => {
+    expect((await quitar.PUT(put({ limite: "50" }), enId)).status).toBe(200);
+    expect(familia.ponerLimite).toHaveBeenLastCalledWith(ana, ID, 500_000_000n);
+    expect((await quitar.PUT(put({ limite: null }), enId)).status).toBe(200);
+    expect(familia.ponerLimite).toHaveBeenLastCalledWith(ana, ID, null);
+  });
+
+  it("un monto que no sirve se explica y no llega a la base", async () => {
+    for (const limite of ["0", "abc", "-5", undefined]) {
+      const res = await quitar.PUT(put({ limite }), enId);
+      expect(res.status, String(limite)).toBe(400);
+    }
+    expect(familia.ponerLimite).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/familia/resumen", () => {
+  it("da el resumen del mes pedido, sin guardarlo en caché", async () => {
+    const res = await resumen.GET(new Request("http://x/api/familia/resumen?mes=2026-11"));
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect((await res.json()).resumen).toMatchObject({ mes: "2026-11", envios: 2 });
+    expect(resumenDeFamilia).toHaveBeenCalledWith(ana, "2026-11");
+  });
+
+  it("un mes mal escrito se explica; sin sesión no se ve", async () => {
+    expect((await resumen.GET(new Request("http://x/api/familia/resumen?mes=dic"))).status).toBe(400);
+    sesion.mockResolvedValue(null);
+    expect((await resumen.GET(new Request("http://x/api/familia/resumen"))).status).toBe(401);
+    expect(resumenDeFamilia).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/familia/administracion", () => {
+  it("pasa la administración a un id válido; uno inventado no llega a la base", async () => {
+    expect((await administracion.POST(post({ perfilId: ID.toUpperCase() }))).status).toBe(200);
+    expect(familia.pasarAdministracion).toHaveBeenCalledWith(ana, ID);
+    for (const perfilId of ["ana", "", undefined]) {
+      expect((await administracion.POST(post({ perfilId }))).status).toBe(404);
+    }
+    expect(familia.pasarAdministracion).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin sesión no se puede", async () => {
+    sesion.mockResolvedValue(null);
+    expect((await administracion.POST(post({ perfilId: ID }))).status).toBe(401);
+  });
+});
+
 describe("/api/familia/pedidos", () => {
   it("pide dinero con el monto en stroops", async () => {
     const res = await pedir.POST(post({ handle: "carlos", monto: "12.5", concepto: "Libros", dias: 3 }));
@@ -95,7 +153,7 @@ describe("/api/familia/pedidos", () => {
     expect(await (await pedir.GET()).json()).toEqual({ recibidos: [], enviados: [] });
     const res = await rechazar.POST(post({}), { params: Promise.resolve({ codigo: "Abcdefghij" }) });
     expect(res.status).toBe(200);
-    expect(pedidos.rechazarPedido).toHaveBeenCalledWith(ana, "Abcdefghij");
+    expect(pedidos.rechazarPedido).toHaveBeenCalledWith(ana, "Abcdefghij", undefined);
   });
 });
 

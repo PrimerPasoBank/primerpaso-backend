@@ -39,7 +39,7 @@ export async function familiaDe(perfilId: string): Promise<Familia | null> {
 export async function miembrosDe(familiaId: string): Promise<Miembro[]> {
   const { data, error } = await supabaseAdmin()
     .from("family_members")
-    .select("profile_id, role, status, joined_at, created_at")
+    .select("profile_id, role, status, joined_at, created_at, monthly_limit_stroops")
     .eq("family_id", familiaId)
     .order("created_at");
   if (error) throw sinBase();
@@ -124,7 +124,46 @@ export async function quitarMiembro(familiaId: string, perfilId: string): Promis
   return data.length > 0;
 }
 
-/** 'ok' o 'no_es_miembro'. */
+/** Totales del mes de una familia (resumen_familia). */
+export async function resumenDelMes(
+  familiaId: string,
+  desde: string,
+  hasta: string,
+): Promise<{ envios: number; movido: number; pedidos: number; pagados: number; rechazados: number }> {
+  const { data, error } = await supabaseAdmin().rpc("resumen_familia", { p_familia: familiaId, p_desde: desde, p_hasta: hasta });
+  if (error || !data?.[0]) throw sinBase();
+  return data[0];
+}
+
+/** Lo que la persona pidió desde `desde` (pedidos abiertos y pagados). */
+export async function pedidoDelMes(perfilId: string, desde: string): Promise<number> {
+  const { data, error } = await supabaseAdmin().rpc("pedido_del_mes", { p_perfil: perfilId, p_desde: desde });
+  if (error) throw sinBase();
+  return Number(data ?? 0);
+}
+
+/** Pone o quita (null) el límite mensual de un miembro activo que no es el dueño. false si ya no estaba. */
+export async function ponerLimite(familiaId: string, perfilId: string, stroops: number | null): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from("family_members")
+    .update({ monthly_limit_stroops: stroops })
+    .eq("family_id", familiaId)
+    .eq("profile_id", perfilId)
+    .eq("status", "active")
+    .eq("role", "member")
+    .select("profile_id");
+  if (error) throw sinBase();
+  return data.length > 0;
+}
+
+/** 'ok', 'no_es_dueno' o 'no_es_miembro'. */
+export async function pasar(familiaId: string, duenoId: string, nuevoId: string): Promise<string> {
+  const { data, error } = await supabaseAdmin().rpc("pasar_administracion", { p_familia: familiaId, p_dueno: duenoId, p_nuevo: nuevoId });
+  if (error) throw sinBase();
+  return data;
+}
+
+/** 'ok', 'no_es_miembro' o 'debe_pasar' (el dueño tiene más miembros). */
 export async function salir(familiaId: string, perfilId: string): Promise<string> {
   const { data, error } = await supabaseAdmin().rpc("salir_de_familia", { p_familia: familiaId, p_perfil: perfilId });
   if (error) throw sinBase();
@@ -169,11 +208,11 @@ export async function pedidosAbiertos(cobradorId: string, ahora: Date): Promise<
   return count ?? 0;
 }
 
-/** Rechaza un pedido abierto dirigido a esa persona. false si ya no estaba abierto. */
-export async function rechazar(id: string, pagadorId: string): Promise<boolean> {
+/** Rechaza un pedido abierto dirigido a esa persona, con su motivo. false si ya no estaba abierto. */
+export async function rechazar(id: string, pagadorId: string, motivo: string | null): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
     .from("payment_requests")
-    .update({ status: "declined" })
+    .update({ status: "declined", decline_reason: motivo })
     .eq("id", id)
     .eq("payer_id", pagadorId)
     .eq("status", "open")

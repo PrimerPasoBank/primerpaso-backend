@@ -66,7 +66,24 @@ vi.mock("@/lib/modulos/familia/adaptadores/repositorio", () => ({
   salir: async (fid: string, id: string) => {
     const i = m.filas.findIndex((x) => x.family_id === fid && x.profile_id === id && x.status === "active");
     if (i < 0) return "no_es_miembro";
+    const otros = m.filas.some((x) => x.family_id === fid && x.status === "active" && x.profile_id !== id);
+    if (m.filas[i].role === "owner" && otros) return "debe_pasar";
     m.filas.splice(i, 1);
+    return "ok";
+  },
+  pedidoDelMes: async (id: string) => (id === "carlos" ? 120_000_000 : 0),
+  ponerLimite: async (fid: string, id: string, stroops: number | null) => {
+    const f = m.filas.find((x) => x.family_id === fid && x.profile_id === id && x.status === "active" && x.role === "member");
+    if (f) f.monthly_limit_stroops = stroops;
+    return Boolean(f);
+  },
+  pasar: async (fid: string, dueno: string, nuevo: string) => {
+    const d = m.filas.find((x) => x.family_id === fid && x.profile_id === dueno && x.role === "owner");
+    const n = m.filas.find((x) => x.family_id === fid && x.profile_id === nuevo && x.status === "active");
+    if (!d) return "no_es_dueno";
+    if (!n || n === d) return "no_es_miembro";
+    d.role = "member";
+    n.role = "owner";
     return "ok";
   },
 }));
@@ -87,11 +104,20 @@ describe("crear e invitar", () => {
     await expect(app.crearFamilia(carlos, "  ")).rejects.toThrow(/nombre/);
   });
 
+  it("sin familia sugiere un nombre con su apellido; con familia dice su plan, gratis en el piloto", async () => {
+    const rojas = { ...ana, fullName: "Ana María Rojas Quispe" } as Usuario;
+    expect((await app.verFamilia(rojas)).sugerido).toBe("Familia Rojas");
+    expect((await app.verFamilia(ana)).sugerido).toBeNull();
+    const r = await app.crearFamilia(rojas, "Familia Rojas");
+    expect(r.familia?.plan).toEqual({ nombre: "Familia", precioCentavos: 299, enPiloto: true, cobroMensual: 0 });
+    expect(r.sugerido).toBeNull();
+  });
+
   it("invita por @usuario y le avisa; un usuario que no existe se explica", async () => {
     await app.crearFamilia(ana, "Rojas");
     const r = await app.invitarAFamilia(ana, "carlos");
     expect(r.familia?.miembros.map((x) => [x.id, x.estado])).toEqual([["ana", "activo"], ["carlos", "invitado"]]);
-    expect(m.avisos).toContainEqual(["carlos", "family_invited", { familia: "Rojas", por: "ana" }]);
+    expect(m.avisos).toContainEqual(["carlos", "family_invited", { familia: "Rojas", por: "ana", nombre: "ana" }]);
     await expect(app.invitarAFamilia(ana, "nadie")).rejects.toThrow("No encontramos ese usuario");
     await expect(app.invitarAFamilia(ana, "carlos")).rejects.toThrow("Ya invitaste a esa persona");
     await expect(app.invitarAFamilia(luis, "carlos")).rejects.toThrow("Todavía no estás en una familia");
@@ -112,7 +138,7 @@ describe("aceptar, rechazar, salir y quitar", () => {
     expect(antes.invitaciones).toEqual([expect.objectContaining({ familiaId: "f1", nombre: "Rojas", invitadoPor: { nombre: "ANA", handle: "ana" } })]);
     const r = await app.aceptarInvitacion(carlos, "f1");
     expect(r.familia?.soyDueno).toBe(false);
-    expect(m.avisos).toEqual([["ana", "family_joined", { quien: "carlos" }]]);
+    expect(m.avisos).toEqual([["ana", "family_joined", { quien: "carlos", nombre: "carlos" }]]);
     await expect(app.aceptarInvitacion(carlos, "f1")).rejects.toThrow(/Ya estás en una familia|ya no existe/);
   });
 
@@ -131,10 +157,49 @@ describe("aceptar, rechazar, salir y quitar", () => {
     expect(m.avisos).toEqual([["carlos", "family_removed", { familia: "Rojas" }]]);
   });
 
+  it("el dueño no sale sin pasar la administración; al pasarla, el nuevo dueño recibe un aviso", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    m.avisos = [];
+    await expect(app.salirDeFamilia(ana)).rejects.toThrow("Antes de salir, elige quién va a administrar la familia");
+    await expect(app.pasarAdministracion(carlos, "ana")).rejects.toThrow(/Solo quien administra/);
+    await expect(app.pasarAdministracion(ana, "luis")).rejects.toThrow(/todavía no aceptó/);
+    const r = await app.pasarAdministracion(ana, "carlos");
+    expect(r.familia?.soyDueno).toBe(false);
+    expect(m.avisos).toEqual([["carlos", "family_owner_changed", { familia: "Rojas", por: "ana", nombre: "ana" }]]);
+    expect((await app.salirDeFamilia(ana)).familia).toBeNull();
+  });
+
+  it("el dueño pone un límite mensual; el miembro ve el suyo, los demás no lo ven", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    await app.aceptarInvitacion(luis, "f1");
+    m.avisos = [];
+    await expect(app.ponerLimite(carlos, "luis", 100_000_000n)).rejects.toThrow(/Solo quien administra/);
+    const r = await app.ponerLimite(ana, "carlos", 500_000_000n);
+    expect(r.familia?.miembros.find((x) => x.id === "carlos")).toMatchObject({ limite: "500000000", usado: "120000000" });
+    // Sin límite no se calcula lo usado.
+    expect(r.familia?.miembros.find((x) => x.id === "luis")).toMatchObject({ limite: null, usado: null });
+    expect(m.avisos).toEqual([["carlos", "family_limit_changed", { limite: "500000000", por: "ana", nombre: "ana" }]]);
+    const deCarlos = (await app.verFamilia(carlos)).familia!.miembros;
+    expect(deCarlos.find((x) => x.id === "carlos")?.limite).toBe("500000000");
+    const deLuis = (await app.verFamilia(luis)).familia!.miembros;
+    expect(deLuis.find((x) => x.id === "carlos")).toMatchObject({ limite: null, usado: null });
+    await app.ponerLimite(ana, "carlos", null);
+    expect((await app.verFamilia(carlos)).familia!.miembros.find((x) => x.id === "carlos")?.limite).toBeNull();
+    expect(m.avisos.at(-1)).toEqual(["carlos", "family_limit_changed", { limite: null, por: "ana", nombre: "ana" }]);
+  });
+
+  it("lo que ve un miembro de los demás no trae su cuenta, su correo ni su saldo", async () => {
+    await app.aceptarInvitacion(carlos, "f1");
+    const vista = await app.verFamilia(carlos);
+    const claves = new Set(vista.familia!.miembros.flatMap((x) => Object.keys(x)));
+    expect([...claves].sort()).toEqual(["desde", "estado", "handle", "id", "limite", "nombre", "rol", "usado", "yo"]);
+    expect(JSON.stringify(vista)).not.toMatch(/wallet|saldo|balance|email|@example|Cana|Ccarlos/i);
+  });
+
   it("al salir, los que quedan reciben un aviso", async () => {
     await app.aceptarInvitacion(carlos, "f1");
     m.avisos = [];
     expect((await app.salirDeFamilia(carlos)).familia).toBeNull();
-    expect(m.avisos).toEqual([["ana", "family_left", { quien: "carlos" }]]);
+    expect(m.avisos).toEqual([["ana", "family_left", { quien: "carlos", nombre: "carlos" }]]);
   });
 });

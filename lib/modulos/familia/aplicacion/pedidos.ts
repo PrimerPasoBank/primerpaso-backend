@@ -13,11 +13,14 @@ import {
   pedidosAbiertos,
   pedidosDe,
   pedidosPara,
+  pedidoDelMes,
   perfiles,
   rechazar,
   type PerfilCorto,
 } from "@/lib/modulos/familia/adaptadores/repositorio";
-import { MAXIMO_PEDIDOS, motivoParaNoPedir } from "@/lib/modulos/familia/dominio/familia";
+import { motivoDeRechazo, motivoParaNoPedir, motivoPorLimite, motivoPorPedidosAbiertos } from "@/lib/modulos/familia/dominio/familia";
+import { mesDe, rangoDelMes } from "@/lib/pagos/filtros-movimientos";
+import { firma } from "@/lib/modulos/familia/aplicacion/firma";
 
 export type Pedido = {
   codigo: string;
@@ -30,6 +33,8 @@ export type Pedido = {
   de: { nombre: string; handle: string | null };
   /** A quien se le pidió. */
   para: { nombre: string; handle: string | null };
+  /** Por qué lo rechazó, si lo dijo. */
+  motivo: string | null;
 };
 export type MisPedidos = { recibidos: Pedido[]; enviados: Pedido[] };
 
@@ -45,6 +50,7 @@ function visible(c: Cobro, quien: Map<string, PerfilCorto>, ahora: Date): Pedido
     creado: c.created_at,
     de: corto(quien.get(c.collector_id)),
     para: corto(c.payer_id ? quien.get(c.payer_id) : undefined),
+    motivo: c.decline_reason ?? null,
   };
 }
 
@@ -58,11 +64,18 @@ export async function pedirDinero(
   const familia = await familiaDe(user.id);
   const pagador = await buscarPorHandle(d.handle);
   if (!pagador) throw new ErrorApi("No encontramos ese usuario. Revisa que esté bien escrito", 404);
-  const motivo = motivoParaNoPedir(familia ? await miembrosDe(familia.id) : [], user.id, pagador.id);
+  const miembros = familia ? await miembrosDe(familia.id) : [];
+  const motivo = motivoParaNoPedir(miembros, user.id, pagador.id);
   if (motivo) throw new ErrorApi(motivo, 409);
-  if ((await pedidosAbiertos(user.id, ahora)) >= MAXIMO_PEDIDOS) {
-    throw new ErrorApi(`Tienes ${MAXIMO_PEDIDOS} pedidos abiertos. Espera a que te respondan o cancela alguno`, 409);
+  // Límite mensual que puso el dueño: solo se consulta lo pedido si hay límite.
+  const limite = miembros.find((x) => x.profile_id === user.id)?.monthly_limit_stroops ?? null;
+  if (limite !== null) {
+    const pedido = await pedidoDelMes(user.id, rangoDelMes(mesDe(ahora)).desde);
+    const tope = motivoPorLimite({ limite: BigInt(limite), pedido: BigInt(pedido), monto: d.stroops });
+    if (tope) throw new ErrorApi(tope, 409);
   }
+  const demasiados = motivoPorPedidosAbiertos(await pedidosAbiertos(user.id, ahora));
+  if (demasiados) throw new ErrorApi(demasiados, 409);
   for (let intento = 0; intento < 3; intento++) {
     const c = await insertar({
       code: generarCodigo(),
@@ -73,7 +86,7 @@ export async function pedirDinero(
       expires_at: vencimiento(ahora, d.dias).toISOString(),
     });
     if (c) {
-      await notificar(pagador.id, "money_requested", { codigo: c.code, stroops: String(d.stroops), concepto: d.concepto, por: user.handle });
+      await notificar(pagador.id, "money_requested", { codigo: c.code, stroops: String(d.stroops), concepto: d.concepto, ...firma(user) });
       return visible(c, await perfiles([user.id, pagador.id]), ahora);
     }
   }
@@ -106,9 +119,10 @@ export async function pedidosPorPagar(user: Usuario, ahora = new Date(), maximo 
   return abiertos.map((c) => visible(c, quien, ahora));
 }
 
-export async function rechazarPedido(user: Usuario, codigo: string): Promise<void> {
+export async function rechazarPedido(user: Usuario, codigo: string, texto?: string): Promise<void> {
   const c = esCodigo(codigo) ? await porCodigo(codigo) : null;
   if (!c || c.payer_id !== user.id) throw new ErrorApi("Este pedido no existe", 404);
-  if (!(await rechazar(c.id, user.id))) throw new ErrorApi("Este pedido ya fue pagado o cancelado", 409);
-  await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, por: user.handle ?? null });
+  const motivo = motivoDeRechazo(texto);
+  if (!(await rechazar(c.id, user.id, motivo))) throw new ErrorApi("Este pedido ya fue pagado o cancelado", 409);
+  await notificar(c.collector_id, "money_request_declined", { codigo: c.code, concepto: c.concept, ...firma(user), motivo });
 }
