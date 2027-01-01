@@ -3,6 +3,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ErrorApi } from "@/lib/comun/api";
+import { LOAN_ID } from "@/lib/cadena/soroban";
 import type { CuotaPendiente } from "@/lib/modulos/credito/dominio/cuota";
 
 const sinBase = () => new ErrorApi("No pudimos consultar tu crédito. Intenta de nuevo en un momento", 503);
@@ -70,4 +71,16 @@ export async function identidades(perfilIds: string[]): Promise<Map<string, stri
   // Vienen de la más nueva a la más vieja: la primera de cada persona es la que vale.
   for (const k of data) if (!r.has(k.profile_id)) r.set(k.profile_id, k.status);
   return r;
+}
+
+/** Un préstamo del contrato vigente por su número en la cadena, con lo que hace falta para saber quién lo ve. */
+export async function prestamoPorId(onchainId: number) {
+  const { data, error } = await supabaseAdmin()
+    .from("loans")
+    .select("student_id, depositor_address, borrower_address, application_id, status")
+    .eq("loan_contract_id", LOAN_ID)
+    .eq("onchain_loan_id", onchainId)
+    .maybeSingle();
+  if (error) throw sinBase();
+  return data;
 }
