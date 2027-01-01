@@ -132,6 +132,7 @@ Llegan por `/api/notifications` como los demás; la app elige el texto por `type
 | --- | --- | --- |
 | `installment_due_soon` | 3 días antes de que venza una cuota sin pagar | `{ "prestamo": 7, "numero": 2, "total": 6, "monto": 51.25, "vence": "2027-01-04T12:00:00Z" }` |
 | `collateral_released` | Cuando la cadena devuelve parte o toda la garantía | `{ "prestamo": 7, "monto": 125 }` |
+| `loan_repaid` | Cuando se paga la última cuota (o todo por adelantado) | `{ "prestamo": 7 }` |
 
 - El recordatorio lo manda el cron `/api/cron/recordatorios` una vez al día
   (13:00 UTC, 9:00 en Bolivia). Cada cuota se marca en `installments.reminded_at`
@@ -139,4 +140,6 @@ Llegan por `/api/notifications` como los demás; la app elige el texto por `type
   cron corra de nuevo.
 - `collateral_released` le llega a quien puso la garantía (el estudiante o su
   garante). Sale del lector de la cadena y se manda una sola vez por evento.
+- `loan_repaid` le llega a quien pidió el crédito, una sola vez por préstamo,
+  aunque el lector vuelva a pasar por el evento o se ponga al día tarde.
 - Los montos van en USD con centavos.
