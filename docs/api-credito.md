@@ -75,3 +75,25 @@ garante ya quedó guardado en la solicitud.
 - `dias` son los que faltan, o los que pasaron si `atrasada` es `true`.
 - `null` si no hay préstamos activos o están al día. Si la base falla también
   llega `null`: la cuota no debe impedir ver el saldo.
+
+## Pagar todo por adelantado
+
+```
+GET /api/loans/adelanto?loanId=7
+```
+
+```json
+{ "adelanto": { "capital": 800, "interes": 5.33, "total": 805.33, "ahorro": 21.33 } }
+```
+
+- `loanId` es el número del crédito en la cadena (el de `/api/loans`).
+- `capital` es todo lo que falta devolver e `interes`, el del mes que ya corre
+  (y los atrasados, si hay). `total` es lo que se paga hoy.
+- `ahorro` es el interés de los meses que todavía no empezaron: no se cobra si
+  se paga hoy. Es la misma cuenta del simulador (una prueba lo comprueba).
+- Para pagarlo: `POST /api/payments/prepare` con
+  `{ "loanId": 7, "principalUsd": 800, "interestUsd": 5.33 }` y luego
+  `/api/payments/submit`, como una cuota normal.
+- Errores: `404` si el crédito no existe, `403` si no es tuyo, `400` si ya no
+  está activo y `502` si no se pudo leer la red (se puede reintentar).
+- Respuesta con `Cache-Control: private, no-store`: el monto cambia cada mes.
