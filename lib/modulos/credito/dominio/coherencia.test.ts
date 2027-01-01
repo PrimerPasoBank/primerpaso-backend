@@ -1,7 +1,7 @@
 // El simulador que ve el cliente antes de pedir y el cálculo del pago adelantado
 // usan la misma matemática del contrato `loan`: si uno cambia, esta prueba avisa.
 import { describe, expect, it } from "vitest";
-import { simular } from "@/lib/creditos/calculos";
+import { simular } from "@/lib/modulos/credito/dominio/calculos";
 import { interesPorVenir, type PrestamoParaAdelantar } from "@/lib/modulos/credito/dominio/adelanto";
 
 const U = 10_000_000;
