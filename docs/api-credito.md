@@ -97,3 +97,29 @@ GET /api/loans/adelanto?loanId=7
 - Errores: `404` si el crédito no existe, `403` si no es tuyo, `400` si ya no
   está activo y `502` si no se pudo leer la red (se puede reintentar).
 - Respuesta con `Cache-Control: private, no-store`: el monto cambia cada mes.
+
+## Puntaje explicado
+
+`GET /api/credit` trae, además de `perfil` y `saldoUsdc`, un campo nuevo:
+
+```json
+{
+  "explicacion": {
+    "puntaje": 520,
+    "nivel": "En construcción",
+    "partes": [
+      { "texto": "Todos empiezan con 500", "puntos": 500 },
+      { "texto": "3 cuotas a tiempo", "puntos": 60 },
+      { "texto": "1 cuota con atraso", "puntos": -40 }
+    ],
+    "consejo": "Un atraso resta 40 puntos: paga antes de la fecha y recuperas 20 por cuota."
+  }
+}
+```
+
+- El puntaje es el del contrato `history`; `partes` solo explica de dónde
+  sale. Si la suma pasa de 850 o baja de 300, el puntaje queda en el tope.
+- `nivel`: `Sin historial todavía`, `Por mejorar` (< 500), `En construcción`
+  (500–599), `Bueno` (600–699) o `Muy bueno` (700 o más).
+- Los puntos (+20 a tiempo, −40 por atraso, −150 por crédito sin pagar) salen
+  de las constantes del contrato; una prueba avisa si cambian.
