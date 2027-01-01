@@ -281,9 +281,30 @@ async function avisarAWallet(address: string, type: string, payload: Record<stri
   exigir(await db().from("notifications").insert({ profile_id: data.profile_id, type, channel: "in_app", payload: payload as never }), "notifications");
 }
 
+/**
+ * Como avisarAWallet, pero no repite un aviso del mismo tipo y préstamo: el
+ * lector puede volver a pasar por el evento (reintentos o ponerse al día).
+ */
+async function avisarUnaVez(address: string, type: string, payload: { prestamo: number }) {
+  const { data, error } = await db().from("wallets").select("profile_id").eq("address", address).limit(1).maybeSingle();
+  if (error) throw new Error(`wallets: ${error.message}`);
+  if (!data?.profile_id) return;
+  const previos = await db().from("notifications").select("payload").eq("profile_id", data.profile_id).eq("type", type);
+  if (previos.error) throw new Error(`notifications: ${previos.error.message}`);
+  if ((previos.data ?? []).some((n) => (n.payload as { prestamo?: number } | null)?.prestamo === payload.prestamo)) return;
+  await avisarAWallet(address, type, payload);
+}
+
 /** update que falla en voz alta en vez de ignorar el error. */
 function exigir(r: { error: { message: string } | null }, que: string) {
   if (r.error) throw new Error(`${que}: ${r.error.message}`);
+}
+
+async function estadoDelPrestamo(onchainLoanId: bigint) {
+  const { data, error } = await db().from("loans").select("status, borrower_address")
+    .eq("loan_contract_id", LOAN_ID).eq("onchain_loan_id", Number(onchainLoanId)).maybeSingle();
+  if (error) throw new Error(`loans: ${error.message}`);
+  return data;
 }
 
 async function buscarPrestamo(onchainLoanId: bigint) {
@@ -575,9 +596,13 @@ async function proyectar(ev: Evento) {
       break;
     }
 
-    case "loan_repaid":
-      await refrescarPrestamo(BigInt(ev.topics[0] as bigint), ev);
+    case "loan_repaid": {
+      const id = BigInt(ev.topics[0] as bigint);
+      await refrescarPrestamo(id, ev);
+      const prestamo = await estadoDelPrestamo(id);
+      if (prestamo?.borrower_address) await avisarUnaVez(prestamo.borrower_address, "loan_repaid", { prestamo: Number(id) });
       break;
+    }
 
     case "loan_liquidated": {
       const loanUuid = await refrescarPrestamo(BigInt(ev.topics[0] as bigint), ev);

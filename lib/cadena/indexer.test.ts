@@ -4,7 +4,7 @@ import { Keypair, nativeToScVal } from "@stellar/stellar-sdk";
 type Fila = Record<string, unknown>;
 const estado = vi.hoisted(() => ({
   tablas: {} as Record<string, Fila[]>, eventos: [] as unknown[], fallarCuotas: false, fallarEstado: false, candado: true,
-  solicitudesRpc: [] as Record<string, unknown>[],
+  solicitudesRpc: [] as Record<string, unknown>[], estadoPrestamo: "Active",
 }));
 
 /** Doble de PostgREST con fallos entre escrituras, sin acceso a la base real. */
@@ -63,7 +63,7 @@ vi.mock("@/lib/cadena/soroban", () => ({
     id: 1n, position_id: 1n, borrower: "wallet", depositor: "wallet", principal: 1000000000n, origination_fee: 10000000n,
     collateral_initial: 1250000000n, collateral_released: 0n, principal_paid: 0n, interest_paid: 0n,
     installments: 2, installments_paid: 0, first_due_ts: 2000000000n, period_seconds: 2592000n, opened_at: 1900000000n,
-    terms: { rate_bps: 800 }, status: "Active",
+    terms: { rate_bps: 800 }, status: estado.estadoPrestamo,
   }),
 }));
 import { sincronizar } from "./indexer";
@@ -95,7 +95,7 @@ beforeEach(() => {
     loan_applications: [{ id: "application", status: "approved" }],
     prepared_transactions: [{ tx_hash: "tx-open", entity_id: "application", method: "open_loan" }],
   };
-  estado.eventos = [evento()]; estado.fallarCuotas = false; estado.fallarEstado = false; estado.candado = true; estado.solicitudesRpc = [];
+  estado.eventos = [evento()]; estado.fallarCuotas = false; estado.fallarEstado = false; estado.candado = true; estado.solicitudesRpc = []; estado.estadoPrestamo = "Active";
 });
 describe("indexador con RPC y base simulados", () => {
   it("completa escrituras interrumpidas sin duplicar el préstamo ni ingresos", async () => {
@@ -141,6 +141,24 @@ describe("indexador con RPC y base simulados", () => {
     const avisos = (estado.tablas.notifications ?? []).filter((n) => n.type === "collateral_released");
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ profile_id: "garante", payload: { prestamo: 1, monto: 25 } });
+  });
+
+  it("al terminar de pagar avisa una sola vez a quien pidió el crédito", async () => {
+    await sincronizar();
+    estado.estadoPrestamo = "Repaid";
+    estado.eventos = [evento(), eventoConDatos("loan_repaid", "tx-fin", 0, [1n], { principal: 1000000000n })];
+    await sincronizar();
+    await sincronizar();
+    const avisos = (estado.tablas.notifications ?? []).filter((n) => n.type === "loan_repaid");
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ profile_id: "student", payload: { prestamo: 1 } });
+  });
+
+  it("avisa el pago final aunque el lector se ponga al día con el préstamo ya pagado", async () => {
+    estado.estadoPrestamo = "Repaid";
+    estado.eventos = [evento(), eventoConDatos("loan_repaid", "tx-fin", 0, [1n], { principal: 1000000000n })];
+    await sincronizar();
+    expect((estado.tablas.notifications ?? []).filter((n) => n.type === "loan_repaid")).toHaveLength(1);
   });
 
   it("indexa rescates, reparte rendimiento y reconstruye la reserva de forma idempotente", async () => {
