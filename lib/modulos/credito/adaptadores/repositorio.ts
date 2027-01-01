@@ -84,3 +84,48 @@ export async function prestamoPorId(onchainId: number) {
   if (error) throw sinBase();
   return data;
 }
+
+export type CuotaPorRecordar = {
+  id: string;
+  number: number;
+  due_at: string;
+  principal_due: number;
+  interest_due: number;
+  student_id: string;
+  total: number;
+  onchain_loan_id: number;
+};
+
+/** Cuotas sin pagar ni recordar de préstamos activos que vencen entre `desde` y `hasta`. */
+export async function cuotasPorRecordar(desde: Date, hasta: Date): Promise<CuotaPorRecordar[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("installments")
+    .select("id, number, due_at, principal_due, interest_due, prestamo:loans!inner(student_id, installments, onchain_loan_id, status, loan_contract_id)")
+    .is("paid_at", null)
+    .is("reminded_at", null)
+    .gt("due_at", desde.toISOString())
+    .lte("due_at", hasta.toISOString())
+    .eq("prestamo.status", "active")
+    .eq("prestamo.loan_contract_id", LOAN_ID)
+    .order("due_at")
+    .limit(500);
+  if (error) throw sinBase();
+  return data.flatMap(({ prestamo, ...c }) =>
+    prestamo?.student_id
+      ? [{ ...c, principal_due: Number(c.principal_due), interest_due: Number(c.interest_due), student_id: prestamo.student_id, total: prestamo.installments, onchain_loan_id: prestamo.onchain_loan_id }]
+      : [],
+  );
+}
+
+/** Marca las cuotas como recordadas y devuelve solo las que no lo estaban: así nadie recibe dos avisos. */
+export async function marcarRecordadas(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabaseAdmin()
+    .from("installments")
+    .update({ reminded_at: new Date().toISOString() })
+    .in("id", ids)
+    .is("reminded_at", null)
+    .select("id");
+  if (error) throw sinBase();
+  return data.map((r) => r.id);
+}
