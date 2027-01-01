@@ -5,7 +5,7 @@ import "server-only";
 import type { Usuario } from "@/lib/seguridad/auth";
 import { ErrorApi } from "@/lib/comun/api";
 import { aUsdc, cotizarPago, leerPrestamo } from "@/lib/cadena/soroban";
-import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
+import { puedeVerPrestamo } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { prestamoPorId } from "@/lib/modulos/credito/adaptadores/repositorio";
 import { cotizarAdelanto } from "@/lib/modulos/credito/dominio/adelanto";
 

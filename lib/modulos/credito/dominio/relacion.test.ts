@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { exigirIdentidad, puedeVerPrestamo } = await import("@/lib/creditos/prestamos");
+const { exigirIdentidad, puedeVerPrestamo } = await import("@/lib/modulos/credito/aplicacion/prestamos");
 const { relacionSolicitud } = await import("@/lib/modulos/credito/dominio/relacion");
 
 const ana = {

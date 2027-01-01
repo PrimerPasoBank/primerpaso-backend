@@ -21,7 +21,7 @@ vi.mock("@/lib/comun/api", () => ({
   },
 }));
 vi.mock("@/lib/modulos/credito/adaptadores/repositorio", () => ({ prestamoPorId: async () => m.fila }));
-vi.mock("@/lib/creditos/prestamos", () => ({ puedeVerPrestamo: async () => m.puede }));
+vi.mock("@/lib/modulos/credito/aplicacion/prestamos", () => ({ puedeVerPrestamo: async () => m.puede }));
 vi.mock("@/lib/cadena/soroban", () => ({
   aUsdc: (s: bigint) => Number(s) / 1e7,
   leerPrestamo: async () => m.onchain,

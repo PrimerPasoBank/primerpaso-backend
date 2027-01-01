@@ -4,7 +4,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirCliente, manejar, ErrorApi } from "@/lib/comun/api";
 import { pagoSchema } from "@/lib/seguridad/validation";
-import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
+import { puedeVerPrestamo } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { LOAN_ID, aStroops, aUsdc, arg, cotizarPago } from "@/lib/cadena/soroban";
 import { balanceUsdc } from "@/lib/cadena/stellar";
 import { dinero } from "@/lib/comun/format";

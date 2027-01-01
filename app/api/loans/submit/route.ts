@@ -2,7 +2,7 @@
 // firma de la passkey). La caché la actualiza el indexador en segundo plano.
 import { exigirClienteActivo, manejar, ErrorApi, auditar, linkTx } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
-import { solicitudParaActuar } from "@/lib/creditos/prestamos";
+import { solicitudParaActuar } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { LOAN_ID } from "@/lib/cadena/soroban";
 import { firmaDe, operacionFirmada } from "@/lib/modulos/cuenta/aplicacion/operacion";
 import { sincronizarEnSegundoPlano } from "@/lib/cadena/indexer";

@@ -6,7 +6,7 @@ import { firma } from "@/lib/modulos/familia/aplicacion/firma";
 import { exigirClienteActivo, exigirUsuario, manejar, ErrorApi, auditar, notificar, periodoSegundos } from "@/lib/comun/api";
 import { solicitudSchema } from "@/lib/seguridad/validation";
 import type { Enums, Tables } from "@/lib/database.types";
-import { exigirIdentidad, posicionDeSolicitud } from "@/lib/creditos/prestamos";
+import { exigirIdentidad, posicionDeSolicitud } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { leerPosicion } from "@/lib/cadena/soroban";
 import { elegirGarante } from "@/lib/modulos/credito/aplicacion/garante";
 import { ajustes } from "@/lib/modulos/credito/adaptadores/ajustes";
