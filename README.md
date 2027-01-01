@@ -6,46 +6,54 @@ PrimerPaso API: a digital dollar (USDC) account on Stellar, transfers by
 Next.js 16 (API routes only) · Supabase (Postgres with RLS) · Stellar RPC and
 Soroban contracts.
 
-> [!IMPORTANT]
-> ## 🔑 To test the project: environment variables and accounts
->
-> **Everything you need is in this Google Drive folder:**
-> **<https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing>**
->
-> - `backend-env-local.txt` → save it as `.env.local` in the root of this repo.
-> - `frontend-env-local.txt` → save it as `.env.local` in the root of the [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend).
-> - `README.txt` → how to run it, the test accounts and their password.
->
-> Everything is **test data (Stellar Testnet)**. The steps are below, in
-> [How to evaluate the project](#how-to-evaluate-the-project).
+## Run it (for the jury)
 
-## How to evaluate the project
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22.12 or newer.
+There is nothing to deploy: the database and contracts are already on **Stellar
+Testnet**, and all money is test money.
 
-You need both the backend and the [frontend](https://github.com/PrimerPasoBank/primerpaso-frontend),
-with Node 22.12 or newer. Both use the database and contracts already deployed
-on **Stellar Testnet**: there is nothing to deploy.
+**1. Clone both repos**
 
-1. Download `backend-env-local.txt` from the
-   [Drive folder](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing)
-   and save it as `.env.local` in the root of this repo (the full list of
-   variables, without values, is in `.env.example`).
-2. Install, build and start the API:
+```sh
+git clone https://github.com/PrimerPasoBank/primerpaso-backend.git
+git clone https://github.com/PrimerPasoBank/primerpaso-frontend.git
+```
 
-   ```sh
-   npm ci
-   npm run build
-   npm start -- -p 3100     # or, for development: npm run dev
-   ```
+**2. Add the environment files** from this
+[Drive folder](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing)
 
-3. Check that it responds: <http://localhost:3100/api/salud> returns
-   `{"ok":true,"red":"testnet"}`.
-4. Start the frontend (see its README) and go to <http://localhost:3000/ingresar>
-   with the email and password of one of the test accounts.
+| Download | Save it as |
+| --- | --- |
+| `backend-env-local.txt` | `primerpaso-backend/.env.local` |
+| `frontend-env-local.txt` | `primerpaso-frontend/.env.local` |
 
-### Test accounts
+The name must be exactly `.env.local`, without `.txt` at the end.
 
-The password is in the `README.txt` of the
-[Drive folder](https://drive.google.com/drive/folders/10z6VcMzWkpR8wzvzT1bnrTJo89CmB-zS?usp=sharing).
+**3. Start the API** (terminal 1)
+
+```sh
+cd primerpaso-backend
+npm ci
+npm run dev
+```
+
+**4. Start the web app** (terminal 2)
+
+```sh
+cd primerpaso-frontend
+npm ci
+npm run dev
+```
+
+**5. Open <http://localhost:3000/ingresar>** and sign in as
+`carlos@primerpaso.test`. The password is in `README.txt` in the Drive folder.
+The ES | EN button changes the language.
+
+If sign-in fails, check that the API answers at <http://localhost:3100/api/salud>.
+
+## Test accounts
+
+All of them use the password in `README.txt` in the Drive folder.
 
 | Email | What it shows |
 | --- | --- |
@@ -86,14 +94,6 @@ own email.
   `refresh_token`. The app sends `Authorization: Bearer <access_token>` and
   renews the session with `POST /api/auth/refresh`.
 
-## Local development
-
-```sh
-cp .env.example .env.local   # fill in the values
-npm ci
-npm run dev                  # http://localhost:3100/api/salud
-```
-
 ## Checks
 
 ```sh
@@ -118,12 +118,6 @@ With the testnet database and network: `npm run db:seed`, `npm run pagos:probar`
 - [Team API: customers, metrics and operations](docs/api-admin.md)
 - [Collateral yield](docs/fase-2-rendimiento-garantia.md)
 - [E3b design: passkey account](docs/diseno/e3b-cuenta-passkey.md) (draft)
-
-## Branches
-
-- `dev`: day-to-day work.
-- `main`: what is ready. It only receives changes through pull requests from
-  `dev`, with all checks passing.
 
 ## Related repos
 
