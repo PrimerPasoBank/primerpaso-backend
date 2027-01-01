@@ -132,6 +132,17 @@ describe("indexador con RPC y base simulados", () => {
     expect(estado.tablas.loans[0].application_id).toBeNull();
     expect(estado.tablas.loan_applications[0].status).toBe("approved");
   });
+  it("al liberar garantía avisa una sola vez a quien la puso, con el monto", async () => {
+    const depositor = Keypair.random().publicKey();
+    estado.tablas.wallets.push({ address: depositor, profile_id: "garante" });
+    estado.eventos = [evento(), eventoConDatos("collateral_released", "tx-release", 0, [1n, depositor], { amount: 250_000_000n })];
+    await sincronizar();
+    await sincronizar();
+    const avisos = (estado.tablas.notifications ?? []).filter((n) => n.type === "collateral_released");
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ profile_id: "garante", payload: { prestamo: 1, monto: 25 } });
+  });
+
   it("indexa rescates, reparte rendimiento y reconstruye la reserva de forma idempotente", async () => {
     const depositor = Keypair.random().publicKey();
     const usdc = 10_000_000n;

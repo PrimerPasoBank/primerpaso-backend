@@ -263,6 +263,24 @@ async function insertarUnico<T extends Tabla>(
   if (error) throw new Error(`${tabla}: ${error.message}`);
 }
 
+/** Como insertarUnico, pero dice si la fila es nueva: sirve para avisar una sola vez aunque se reindexe. */
+async function insertarNuevo<T extends Tabla>(tabla: T, fila: Database["public"]["Tables"][T]["Insert"], conflicto: string): Promise<boolean> {
+  const { data, error } = await db()
+    .from(tabla)
+    .upsert(fila as never, { onConflict: conflicto, ignoreDuplicates: true })
+    .select("id");
+  if (error) throw new Error(`${tabla}: ${error.message}`);
+  return (data?.length ?? 0) > 0;
+}
+
+/** Aviso en la app para el dueño de una wallet, si es cliente. */
+async function avisarAWallet(address: string, type: string, payload: Record<string, unknown>) {
+  const { data, error } = await db().from("wallets").select("profile_id").eq("address", address).limit(1).maybeSingle();
+  if (error) throw new Error(`wallets: ${error.message}`);
+  if (!data?.profile_id) return;
+  exigir(await db().from("notifications").insert({ profile_id: data.profile_id, type, channel: "in_app", payload: payload as never }), "notifications");
+}
+
 /** update que falla en voz alta en vez de ignorar el error. */
 function exigir(r: { error: { message: string } | null }, que: string) {
   if (r.error) throw new Error(`${que}: ${r.error.message}`);
@@ -539,7 +557,7 @@ async function proyectar(ev: Evento) {
     case "collateral_released": {
       const loanUuid = await refrescarPrestamo(BigInt(ev.topics[0] as bigint), ev);
       await registrarMovimientoReserva(loanUuid, "release", d.amount, ev);
-      await insertarUnico(
+      const nuevo = await insertarNuevo(
         "collateral_events",
         {
           loan_id: loanUuid,
@@ -552,6 +570,8 @@ async function proyectar(ev: Evento) {
         },
         "tx_hash,type",
       );
+      // Solo la primera vez que se guarda: reindexar no repite el aviso.
+      if (nuevo) await avisarAWallet(String(ev.topics[1]), "collateral_released", { prestamo: Number(ev.topics[0]), monto: usd(d.amount) });
       break;
     }
 
