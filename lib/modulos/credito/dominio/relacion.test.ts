@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const { exigirIdentidad, puedeVerPrestamo } = await import("@/lib/creditos/prestamos");
-const { relacionSolicitud } = await import("@/lib/creditos/relacion");
+const { relacionSolicitud } = await import("@/lib/modulos/credito/dominio/relacion");
 
 const ana = {
   id: "ana", handle: "ana", role: "personal", esStaff: false, wallet: "GANA", kycStatus: "approved",
