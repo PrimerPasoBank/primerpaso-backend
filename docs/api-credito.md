@@ -123,3 +123,20 @@ GET /api/loans/adelanto?loanId=7
   (500–599), `Bueno` (600–699) o `Muy bueno` (700 o más).
 - Los puntos (+20 a tiempo, −40 por atraso, −150 por crédito sin pagar) salen
   de las constantes del contrato; una prueba avisa si cambian.
+
+## Avisos nuevos
+
+Llegan por `/api/notifications` como los demás; la app elige el texto por `type`.
+
+| `type` | Cuándo | `payload` |
+| --- | --- | --- |
+| `installment_due_soon` | 3 días antes de que venza una cuota sin pagar | `{ "prestamo": 7, "numero": 2, "total": 6, "monto": 51.25, "vence": "2027-01-04T12:00:00Z" }` |
+| `collateral_released` | Cuando la cadena devuelve parte o toda la garantía | `{ "prestamo": 7, "monto": 125 }` |
+
+- El recordatorio lo manda el cron `/api/cron/recordatorios` una vez al día
+  (13:00 UTC, 9:00 en Bolivia). Cada cuota se marca en `installments.reminded_at`
+  (migración `0041`) antes de avisar, así que nunca llega dos veces aunque el
+  cron corra de nuevo.
+- `collateral_released` le llega a quien puso la garantía (el estudiante o su
+  garante). Sale del lector de la cadena y se manda una sola vez por evento.
+- Los montos van en USD con centavos.
