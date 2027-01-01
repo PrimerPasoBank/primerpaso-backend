@@ -69,8 +69,8 @@ own email.
 | `app/auth/callback` | Return from Google sign-in and email links |
 | `lib/seguridad` | Session (cookie or Bearer), staff with MFA, rate limits, CORS, validation |
 | `lib/cadena` | Stellar RPC, Soroban contracts, indexer |
-| `lib/pagos`, `lib/cuenta`, `lib/creditos`, `lib/negocio` | Business rules for each domain |
-| `lib/modulos/<module>/` | New layered modules: `dominio`, `aplicacion` and `adaptadores` (`cuenta`, `cobros`) |
+| `lib/pagos`, `lib/cuenta`, `lib/negocio` | Business rules for each domain |
+| `lib/modulos/<module>/` | Layered modules (`credito`, `cuenta`, `cobros`, `familia`, `cotizacion`, `admin`): `dominio` is pure logic, `aplicacion` holds the use cases, `adaptadores` talk to the database. A test checks that `dominio` never imports the database, the network or Next |
 | `supabase/migrations/` | Database migrations, in order |
 | `scripts/` | Testnet seed, database types, indexer and testnet checks |
 
