@@ -116,6 +116,13 @@ describe("indexador con RPC y base simulados", () => {
     expect(estado.solicitudesRpc[0].cursor).toBe("pagina-50");
     expect(estado.solicitudesRpc[0].startLedger).toBeUndefined();
   });
+  it("indexa los eventos aunque la red ya no envíe inSuccessfulContractCall", async () => {
+    const sinCampo = evento();
+    Reflect.deleteProperty(sinCampo, "inSuccessfulContractCall");
+    estado.eventos = [sinCampo];
+    await sincronizar();
+    expect(estado.tablas.loans).toHaveLength(1);
+  });
   it("no trabaja cuando otro proceso tiene el candado", async () => {
     estado.candado = false;
     expect((await sincronizar()).ocupado).toBe(true);

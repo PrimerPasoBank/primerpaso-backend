@@ -92,4 +92,19 @@ describe("firma de un envío con passkey", () => {
     const firmada = autorizacionFirmada(a, 5, { verificador: VERIFICADOR, clave: CLAVE, credencial: CREDENCIAL }, asercion(resumenParaFirmar(a, 5, Networks.TESTNET)));
     expect(firmada.credentials.type).toBe("sorobanCredentialsAddress");
   });
+
+  it("manda una regla por cada llamada autorizada, también las anidadas", () => {
+    // Como deposit_collateral o repay: el contrato y, dentro, la transferencia.
+    const a = autorizacion();
+    const hija = autorizacion().rootInvocation;
+    const conHija = new xdr.SorobanAuthorizationEntry({
+      credentials: a.credentials,
+      rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: a.rootInvocation.function, subInvocations: [hija] }),
+    });
+    const desafio = resumenParaFirmar(conHija, 5, Networks.TESTNET);
+    expect(desafio.equals(resumenParaFirmar(conHija, 5, Networks.TESTNET, [0, 0]))).toBe(true);
+    const firmada = autorizacionFirmada(conHija, 5, { verificador: VERIFICADOR, clave: CLAVE, credencial: CREDENCIAL }, asercion(desafio));
+    const [reglas] = json(credencialesDe(firmada).signature).map;
+    expect(reglas.val).toEqual({ vec: [{ u32: 0 }, { u32: 0 }] });
+  });
 });

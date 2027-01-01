@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 const perfil = vi.fn();
 vi.mock("@/lib/cadena/credito", () => ({
-  esDireccionStellar: (a: string) => /^G[A-Z2-7]{55}$/.test(a),
+  esDireccionStellar: (a: string) => /^[CG][A-Z2-7]{55}$/.test(a),
   perfilCrediticio: perfil,
 }));
 const { GET } = await import("@/app/api/verificar/[address]/route");

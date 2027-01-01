@@ -9,6 +9,12 @@ describe("checkpoint del indexador", () => {
   it("solo avanza hasta la red al terminar todas las páginas", () => {
     expect(checkpointPagina([], "fin", 100, 39)).toEqual({ ledger: 99, cursor: null, completa: true });
   });
+  it("sigue paginando si el RPC no llegó al último ledger, aunque la página venga vacía", () => {
+    const cursor = `${10_000n << 32n}-0`;
+    expect(checkpointPagina([], cursor, 100_000, 39)).toEqual({ ledger: 9_999, cursor, completa: false });
+    const final = `${100_000n << 32n}-0`;
+    expect(checkpointPagina([], final, 100_000, 9_999)).toEqual({ ledger: 99_999, cursor: null, completa: true });
+  });
   it("rechaza páginas completas sin cursor para no perder eventos", () => {
     expect(() => checkpointPagina([{ ledger: 40 }], "", 100, 30, 1)).toThrow("sin cursor");
   });

@@ -126,7 +126,8 @@ async function sincronizarConCandado(dueno: string): Promise<ResultadoSync> {
     }
 
     for (const e of resp.events) {
-      if (!e.inSuccessfulContractCall) continue;
+      // Las redes nuevas ya no envían este campo: solo se descarta si dice que falló.
+      if (e.inSuccessfulContractCall === false) continue;
       const ev = decodificar(e);
       const id = await guardarEvento(ev);
       await renovarCandado(dueno);

@@ -45,4 +45,4 @@ export async function perfilCrediticio(address: string): Promise<PerfilCreditici
   };
 }
 
-export const esDireccionStellar = (a: string) => /^G[A-Z2-7]{55}$/.test(a);
+export const esDireccionStellar = (a: string) => /^[CG][A-Z2-7]{55}$/.test(a);

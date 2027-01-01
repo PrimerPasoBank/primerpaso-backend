@@ -12,6 +12,16 @@ import { datosDeLlave, firmaCompacta } from "./llave";
 /** La regla por defecto que crea el constructor de la cuenta. */
 export const REGLA_POR_DEFECTO = 0;
 
+const llamadas = (i: xdr.SorobanAuthorizedInvocation): number => 1 + i.subInvocations.reduce((n, s) => n + llamadas(s), 0);
+
+/**
+ * La cuenta exige una regla por cada llamada que se autoriza: la principal y
+ * las anidadas (depositar o pagar incluyen además la transferencia de USDC).
+ */
+export function reglasDe(a: xdr.SorobanAuthorizationEntry): number[] {
+  return Array<number>(llamadas(a.rootInvocation)).fill(REGLA_POR_DEFECTO);
+}
+
 const simbolo = (s: string) => xdr.ScVal.scvSymbol(s);
 const entrada = (clave: string, val: xdr.ScVal) => new xdr.ScMapEntry({ key: simbolo(clave), val });
 const reglas = (ids: number[]) => xdr.ScVal.scvVec(ids.map((id) => xdr.ScVal.scvU32(id)));
@@ -71,7 +81,7 @@ export function resumenParaFirmar(
   a: xdr.SorobanAuthorizationEntry,
   vence: number,
   red: string,
-  ids: number[] = [REGLA_POR_DEFECTO],
+  ids: number[] = reglasDe(a),
 ): Buffer {
   if (!Number.isInteger(vence) || vence <= 0 || vence > 0xffffffff) throw new Error("Vencimiento de la firma inválido.");
   const carga = hash(Buffer.from(buildAuthorizationEntryPreimage(a, vence, red).toXDR()));
@@ -97,7 +107,7 @@ export function autorizacionFirmada(
   vence: number,
   llave: { verificador: string; clave: Uint8Array; credencial: Uint8Array },
   asercion: Asercion,
-  ids: number[] = [REGLA_POR_DEFECTO],
+  ids: number[] = reglasDe(a),
 ): xdr.SorobanAuthorizationEntry {
   const datos = xdr.ScVal.scvMap([
     entrada("authenticator_data", xdr.ScVal.scvBytes(Buffer.from(asercion.authenticatorData))),

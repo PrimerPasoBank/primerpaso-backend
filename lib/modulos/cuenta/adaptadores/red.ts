@@ -141,6 +141,12 @@ export async function prepararInvocacion(
   let indice = -1;
   const auth = await Promise.all(
     (sim.result?.auth ?? []).map(async (a, i) => {
+      // Si quien firma también paga la comisión (operador = desplegador en
+      // testnet), su autorización va en la firma de la transacción.
+      if (a.credentials.type === "sorobanCredentialsSourceAccount") {
+        if (!servidor.has(desplegador().publicKey())) throw new Error("La operación pide una firma inesperada de quien paga.");
+        return a;
+      }
       const quien = cuentaDe(a);
       if (quien === cuenta) {
         if (indice >= 0) throw new Error("La operación pide más de una firma de la cuenta.");

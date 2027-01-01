@@ -1,9 +1,16 @@
 /** Checkpoint seguro: una página llena necesita conservar su cursor exacto. */
 export function checkpointPagina(eventos: { ledger: number }[], cursor: string, latest: number, anterior: number, limite = 200) {
-  const completa = eventos.length < limite;
-  if (!completa && !cursor) throw new Error("El RPC devolvió una página llena sin cursor");
+  const llena = eventos.length >= limite;
+  if (llena && !cursor) throw new Error("El RPC devolvió una página llena sin cursor");
+  // El RPC revisa como mucho unos 10.000 ledgers por consulta: una página corta
+  // o vacía no significa que se llegó al final. El cursor dice hasta dónde leyó
+  // (sus 32 bits altos son el ledger).
+  const toid = cursor.match(/^(\d+)-/)?.[1];
+  const leido = toid && BigInt(toid) >> 32n > 0n ? Number(BigInt(toid) >> 32n) : latest;
+  const completa = !llena && leido >= latest - 1;
+  const seguro = llena ? (eventos.at(-1)?.ledger ?? anterior + 1) - 1 : Math.min(leido, latest) - 1;
   return {
-    ledger: completa ? Math.max(anterior, latest - 1) : Math.max(anterior, (eventos.at(-1)?.ledger ?? anterior + 1) - 1),
+    ledger: Math.max(anterior, seguro),
     cursor: completa ? null : cursor,
     completa,
   };
