@@ -33,7 +33,7 @@ function nivelDe(puntaje: number, r: Registro): string {
 
 /** De dónde sale el puntaje, qué tan bueno es y qué hacer para subirlo. */
 export function explicarPuntaje(p: Registro & { puntaje: number }): Explicacion {
-  const partes = [{ texto: `Todos empiezan con ${PUNTAJE.base}`, puntos: PUNTAJE.base }];
+  const partes: Explicacion["partes"] = [{ texto: `Todos empiezan con ${PUNTAJE.base}`, puntos: PUNTAJE.base }];
   if (p.aTiempo > 0) partes.push({ texto: plural(p.aTiempo, "cuota a tiempo", "cuotas a tiempo"), puntos: p.aTiempo * PUNTAJE.aTiempo });
   if (p.atrasadas > 0) partes.push({ texto: plural(p.atrasadas, "cuota con atraso", "cuotas con atraso"), puntos: p.atrasadas * PUNTAJE.atraso });
   if (p.defaults > 0) partes.push({ texto: plural(p.defaults, "crédito sin pagar", "créditos sin pagar"), puntos: p.defaults * PUNTAJE.impago });
