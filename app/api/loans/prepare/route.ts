@@ -5,7 +5,7 @@
 //                  aprobada por un operador). La treasury desembolsa monto − 1%.
 import { exigirClienteActivo, manejar, ErrorApi, periodoSegundos } from "@/lib/comun/api";
 import { pasoPrestamoSchema } from "@/lib/seguridad/validation";
-import { exigirIdentidad, solicitudParaActuar, posicionDeSolicitud } from "@/lib/creditos/prestamos";
+import { exigirIdentidad, solicitudParaActuar, posicionDeSolicitud } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { LOAN_ID, aStroops, arg, leerPosicion, operatorKeypair } from "@/lib/cadena/soroban";
 import { tieneTrustlineUsdc, balanceUsdc } from "@/lib/cadena/stellar";
 import { dinero } from "@/lib/comun/format";

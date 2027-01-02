@@ -7,7 +7,7 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const RAIZ = join(__dirname, "..", "..");
-const CARPETAS = ["app/api", "lib/pagos", "lib/creditos", "lib/modulos", "lib/cadena"];
+const CARPETAS = ["app/api", "lib/pagos", "lib/modulos", "lib/cadena"];
 const DEL_EQUIPO = [
   "app/api/admin/",
   "app/api/settings/",

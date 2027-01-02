@@ -7,7 +7,7 @@
 //                               de consultas a la cadena en un solo pedido.
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { exigirUsuario, manejar, ErrorApi } from "@/lib/comun/api";
-import { puedeVerPrestamo } from "@/lib/creditos/prestamos";
+import { puedeVerPrestamo } from "@/lib/modulos/credito/aplicacion/prestamos";
 import { LOAN_ID, aUsdc, cotizarPago, leerPrestamo } from "@/lib/cadena/soroban";
 import { mapearConTope } from "@/lib/comun/paralelo";
 

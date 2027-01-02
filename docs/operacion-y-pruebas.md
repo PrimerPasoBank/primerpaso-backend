@@ -128,6 +128,13 @@ de intentos de más de 1 día, avisos leídos hace más de 90 días y eventos
 procesados hace más de 30. Responde cuánto borró de cada tabla; un 503 indica que
 la base falló a mitad de camino y lo borrado hasta ahí queda borrado.
 
+`/api/cron/recordatorios` corre a las 13:00 UTC (09:00 en Bolivia) con el mismo
+secreto. Avisa en la app las cuotas sin pagar que vencen en los próximos 3 días
+(hasta 500 por vuelta). Cada cuota se marca en `installments.reminded_at` antes
+de avisar, así que correrlo dos veces no repite avisos. Responde
+`{ ok: true, avisadas }`; un 503 indica que la base falló y se puede reintentar.
+Necesita la migración `0041_recordatorio_cuotas`.
+
 ## Antes de mainnet
 
 Completar [seguridad.md](seguridad.md), validar backups y restauración, definir responsables de

@@ -517,6 +517,7 @@ export type Database = {
           number: number;
           paid_at: string | null;
           principal_due: number;
+          reminded_at: string | null;
           status: Database["public"]["Enums"]["installment_status"];
         };
         ComputedFields: never;
@@ -528,6 +529,7 @@ export type Database = {
           number: number;
           paid_at?: string | null;
           principal_due: number;
+          reminded_at?: string | null;
           status?: Database["public"]["Enums"]["installment_status"];
         };
         Update: {
@@ -538,6 +540,7 @@ export type Database = {
           number?: number;
           paid_at?: string | null;
           principal_due?: number;
+          reminded_at?: string | null;
           status?: Database["public"]["Enums"]["installment_status"];
         };
         Relationships: [

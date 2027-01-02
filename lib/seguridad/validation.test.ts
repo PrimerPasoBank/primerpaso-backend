@@ -60,6 +60,13 @@ describe("validación de entradas", () => {
     expect(pagoSchema.parse({ loanId: "4" }).loanId).toBe(4);
   });
 
+  it("los montos propios del pago (pago adelantado) tienen tope y no aceptan negativos", () => {
+    expect(pagoSchema.safeParse({ loanId: 4, principalUsd: 900, interestUsd: 6.0000001 }).success).toBe(true);
+    expect(pagoSchema.safeParse({ loanId: 4, principalUsd: -1 }).success).toBe(false);
+    expect(pagoSchema.safeParse({ loanId: 4, principalUsd: 100_001 }).success).toBe(false);
+    expect(pagoSchema.safeParse({ loanId: 4, interestUsd: 1e20 }).success).toBe(false);
+  });
+
   it("los parámetros del admin respetan los rangos en bps", () => {
     const ok = {
       max_ltv_bps: "8000",

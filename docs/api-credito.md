@@ -75,3 +75,71 @@ garante ya quedó guardado en la solicitud.
 - `dias` son los que faltan, o los que pasaron si `atrasada` es `true`.
 - `null` si no hay préstamos activos o están al día. Si la base falla también
   llega `null`: la cuota no debe impedir ver el saldo.
+
+## Pagar todo por adelantado
+
+```
+GET /api/loans/adelanto?loanId=7
+```
+
+```json
+{ "adelanto": { "capital": 800, "interes": 5.33, "total": 805.33, "ahorro": 21.33 } }
+```
+
+- `loanId` es el número del crédito en la cadena (el de `/api/loans`).
+- `capital` es todo lo que falta devolver e `interes`, el del mes que ya corre
+  (y los atrasados, si hay). `total` es lo que se paga hoy.
+- `ahorro` es el interés de los meses que todavía no empezaron: no se cobra si
+  se paga hoy. Es la misma cuenta del simulador (una prueba lo comprueba).
+- Para pagarlo: `POST /api/payments/prepare` con
+  `{ "loanId": 7, "principalUsd": 800, "interestUsd": 5.33 }` y luego
+  `/api/payments/submit`, como una cuota normal.
+- Errores: `404` si el crédito no existe, `403` si no es tuyo, `400` si ya no
+  está activo y `502` si no se pudo leer la red (se puede reintentar).
+- Respuesta con `Cache-Control: private, no-store`: el monto cambia cada mes.
+
+## Puntaje explicado
+
+`GET /api/credit` trae, además de `perfil` y `saldoUsdc`, un campo nuevo:
+
+```json
+{
+  "explicacion": {
+    "puntaje": 520,
+    "nivel": "En construcción",
+    "partes": [
+      { "texto": "Todos empiezan con 500", "puntos": 500 },
+      { "texto": "3 cuotas a tiempo", "puntos": 60 },
+      { "texto": "1 cuota con atraso", "puntos": -40 }
+    ],
+    "consejo": "Un atraso resta 40 puntos: paga antes de la fecha y recuperas 20 por cuota."
+  }
+}
+```
+
+- El puntaje es el del contrato `history`; `partes` solo explica de dónde
+  sale. Si la suma pasa de 850 o baja de 300, el puntaje queda en el tope.
+- `nivel`: `Sin historial todavía`, `Por mejorar` (< 500), `En construcción`
+  (500–599), `Bueno` (600–699) o `Muy bueno` (700 o más).
+- Los puntos (+20 a tiempo, −40 por atraso, −150 por crédito sin pagar) salen
+  de las constantes del contrato; una prueba avisa si cambian.
+
+## Avisos nuevos
+
+Llegan por `/api/notifications` como los demás; la app elige el texto por `type`.
+
+| `type` | Cuándo | `payload` |
+| --- | --- | --- |
+| `installment_due_soon` | 3 días antes de que venza una cuota sin pagar | `{ "prestamo": 7, "numero": 2, "total": 6, "monto": 51.25, "vence": "2027-01-04T12:00:00Z" }` |
+| `collateral_released` | Cuando la cadena devuelve parte o toda la garantía | `{ "prestamo": 7, "monto": 125 }` |
+| `loan_repaid` | Cuando se paga la última cuota (o todo por adelantado) | `{ "prestamo": 7 }` |
+
+- El recordatorio lo manda el cron `/api/cron/recordatorios` una vez al día
+  (13:00 UTC, 9:00 en Bolivia). Cada cuota se marca en `installments.reminded_at`
+  (migración `0041`) antes de avisar, así que nunca llega dos veces aunque el
+  cron corra de nuevo.
+- `collateral_released` le llega a quien puso la garantía (el estudiante o su
+  garante). Sale del lector de la cadena y se manda una sola vez por evento.
+- `loan_repaid` le llega a quien pidió el crédito, una sola vez por préstamo,
+  aunque el lector vuelva a pasar por el evento o se ponga al día tarde.
+- Los montos van en USD con centavos.

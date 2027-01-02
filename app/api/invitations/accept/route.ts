@@ -1,8 +1,8 @@
 // El garante (ya registrado) se vincula a un estudiante con su código.
 import { z } from "zod";
 import { exigirCliente, manejar, ErrorApi, auditar } from "@/lib/comun/api";
-import { exigirIdentidad } from "@/lib/creditos/prestamos";
-import { aceptarInvitacion } from "@/lib/creditos/invitaciones";
+import { exigirIdentidad } from "@/lib/modulos/credito/aplicacion/prestamos";
+import { aceptarInvitacion } from "@/lib/modulos/credito/adaptadores/invitaciones";
 import { leerJson } from "@/lib/comun/cuerpo";
 
 export const POST = manejar(async (req: Request) => {

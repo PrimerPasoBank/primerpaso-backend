@@ -212,10 +212,14 @@ export const pasoPrestamoSchema = z.object({
 });
 
 /** Pago de una cuota. Sin montos: paga la próxima cuota completa. */
+const MONTO_PAGO_MAXIMO = 100_000;
+
 export const pagoSchema = z.object({
   loanId: z.coerce.number().int().positive(),
-  principalUsd: z.coerce.number().min(0).optional(),
-  interestUsd: z.coerce.number().min(0).optional(),
+  // Montos propios (pago adelantado). El tope, muy por encima del crédito más
+  // grande, frena un número absurdo antes de llegar a la red.
+  principalUsd: z.coerce.number().min(0).max(MONTO_PAGO_MAXIMO, "Ese monto es más grande que cualquier crédito").optional(),
+  interestUsd: z.coerce.number().min(0).max(MONTO_PAGO_MAXIMO, "Ese monto es más grande que cualquier crédito").optional(),
   signedXdr: z.string().optional(),
 });
 
